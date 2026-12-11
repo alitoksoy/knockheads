@@ -12,7 +12,8 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Açık işler (öneri sırası)
 
-0. İlk oyun testi geri bildirimi uygulandı (takip kamerası, sürtünmesiz mermi, zemin sekme sayılmaz, açılı atış).
+0. Bant: tek tick paketiyle 98 → 76 kbps (hedef 64); sıradaki: kafa konumlarını fark olarak göndermek.
+   İlk oyun testi geri bildirimi uygulandı (takip kamerası, sürtünmesiz mermi, zemin sekme sayılmaz, açılı atış).
    Kullanıcı yeniden oynayıp his hakkında geri bildirim verecek. Bant ~98 kbps'e çıktı (hedef 64): mermi olaylarını
    ve sahibe giden durumu sıkıştırmak gerekecek.
 
@@ -22,6 +23,18 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 2. Kalan ~0,45 m mermi sapması: zemin sekmelerini de göndermek (≈ +10 kbps) ya da düzeltmeyi ~100 ms'de yumuşatmak.
 3. İlk bağlantı denemesinin kayıplı ağda neden takıldığını incelemek (yeniden deneme çözüyor).
 4. Linux Dedicated Server derlemesi ve OVH'de ölçüm (Unity Hub'dan Linux Dedicated Server modülü kurulmalı).
+
+## Tasarım fikirleri (kullanıcı, 11.12.2026 — YGD'ye işlenecek)
+
+- **Mühimmat tipleri ve şarjör:** temel ve ağır mermi yanında başka mühimmatlar gelebilir. Ardışık atışa
+  mühimmat/silah tipine göre sınır: şarjör kapasitesi (ör. 6), atışlar arası aralık (ms), şarjör bitince
+  doldurma süresi (ekranda gösterilir), sonra tekrar. Kapasite ve süreler mühimmata/silaha göre değişir ve
+  arka planda yapılandırılabilir (Nakama storage'da sürümlü parametreler kararıyla uyumlu).
+
+## Kararlar
+
+- Bant hedefine oyun ayarlarıyla (mermi ömrü, atış bekleme süresi, 20 Hz tick) inilmeyecek; mermi ömrü ileride
+  özellikler/modlar yüzünden uzayabilir. Yalnız ağ kodlaması iyileştirilir (rapor: "kullanılmayacak ayar kolları").
 
 ## Çalıştırma notu
 

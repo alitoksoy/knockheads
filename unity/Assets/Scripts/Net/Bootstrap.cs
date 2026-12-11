@@ -210,6 +210,7 @@ namespace Knockheads.Net
                 Debug.Log(_metrics.Summary());
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
                 Debug.Log(Head.InputSummary());
+                Debug.Log(HeadSync.BandwidthSummary());
             }
             if (_clientSync != null)
             {

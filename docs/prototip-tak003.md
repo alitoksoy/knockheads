@@ -266,6 +266,40 @@ Yan etkiler ve düzeltmeler:
 Açık kalan: mermiler daha uzun yaşadığı için bant ~98 kbps (YGD hedefi ortalama ≤ 64 kbps); 150 ms'de
 düzeltmelerin ~%15'i yeniden gönderim nedeniyle geç geliyor ve > 5 m sapmaların çoğu bunlardan.
 
+## Bant genişliği: kullanılmayacak ayar kolları (karar, 11.12.2026)
+
+Bant hedefine (YGD GNL-NFR-070, ortalama ≤ 64 kbps) oyun ayarlarıyla inilmeyecek; yalnız ağ kodlamasıyla
+inilecek. **Şimdilik kullanılmayacak kollar:** mermi ömrünü kısaltmak (4 sn), atış bekleme süresini uzatmak,
+20 Hz tick'e geçmek (ölçülen kazanç ~%15). **Gerekçe (kullanıcı):** mermi ömrü ileride eklenecek özellikler
+ya da yeni oyun modları yüzünden uzayabilir; bant bütçesi kısa mermi ömrüne dayanmamalı, bu kollar ileride
+pay olarak kalmalı.
+
+## Bant iyileştirmesi: tek tick paketi (11.12.2026)
+
+Mermi olayları (atış, sekme, sürüklenme) ve sahibe giden kafa durumu ayrı RPC'ler yerine her tick'te giden
+kafa paketine katıldı (istemci başına tek güvenilmez mesaj). Konum santimetre, hız cm/sn olarak 16 bit;
+olay zamanı tick'e göre ms (16 bit). Olay 18 bayt (önce RPC başlığıyla ~47). Her olay art arda iki pakette
+gider; garantili teslim kalktı. Ömrü dolan mermi için bitiş olayı gitmez (istemci ömrü bilir); yalnız
+sekme sınırıyla biten mermi bitiş olayı alır. İki kopyası da kaybolan atış, ilk sekme olayından kurulur.
+
+| Ölçüm (4 oyuncu + 16 bot, tick 30) | Önce | Sonra, ağ koşulu yok | Sonra, 150 ms / %3 |
+|---|---|---|---|
+| Toplam bant / istemci (ort. / en çok) | 98 / 113 kbps | 76 / 89 kbps | 77 / 90 kbps |
+| Mermi sapması ort. / en çok | 0,51–0,68 / 7–13 m | 0,52 / 3–8 m | 0,56–0,60 / 7–19 m |
+| Geç düzeltme (150 ms) | 706 | – | 61 |
+| Girdi onayı ort. | 76–79 ms (yerel) | 53–67 ms | 260–273 ms |
+| Tahmin düzeltmesi | %5–6 | %4–5 | %5–6 |
+
+Paket içeriği (ölçülen, istemci başına, 67 kbps yük): kafalar 27, sekme ve sürüklenme olayları 25
+(iki kopya), atış 8,4, sahip durumu 3,8, bitiş 1,8, başlık 0,7 kbps. Kalan ~9 kbps NGO/UTP başlıkları ve
+ağ değişkenleri. Ortalama paket 278 bayt; bütçe aşımı (olay ertelemesi) olmadı.
+
+"Yeniden kurulan mermi" (≈ 25–34 / koşu) çoğunlukla istemci bağlanmadan önce atılmış, hâlâ uçan mermiler.
+
+**Değerlendirme:** ortalama 76 kbps, hedef 64'ün ~12 kbps üstünde; tepe 128 hedefinin altında.
+Sıradaki kodlama adımları: kafa konumlarını son tam konuma göre fark olarak göndermek (tahmini −10 kbps),
+olay zamanını 1 bayta indirmek ve sekme olayında konumu çarpma noktasına göre daha kısa kodlamak.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

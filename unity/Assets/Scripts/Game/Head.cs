@@ -8,8 +8,8 @@ namespace Knockheads.Game
     /// <summary>
     /// Oyuncunun kafası. Tüm hareket, atış ve hasar kararları sunucuda verilir (YTD ADR-002, ADR-008).
     /// Sahibi olan istemci sıra numaralı girdisini <see cref="SubmitInputsRpc"/> ile gönderir; sunucu girdileri kuyruğa alır,
-    /// her fizik adımında birini uygular ve sahibine <see cref="OwnerStateRpc"/> ile hangi girdiyi uyguladığını ve kafanın
-    /// durumunu bildirir (istemci tahmini ve uzlaştırma için). Botlar doğrudan <see cref="SetInput"/> çağırır.
+    /// her fizik adımında birini uygular; hangi girdiyi uyguladığı ve kafanın durumu sahibine tick paketiyle gider
+    /// (<see cref="HeadSync"/>) (istemci tahmini ve uzlaştırma için). Botlar doğrudan <see cref="SetInput"/> çağırır.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class Head : NetworkBehaviour
@@ -122,12 +122,10 @@ namespace Knockheads.Game
             _inputQueue.TryAdd(seq, frame);
         }
 
-        /// <summary>Sahibine: son uygulanan girdinin sıra numarası ve bu girdiden sonraki kafa durumu.</summary>
-        [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
-        void OwnerStateRpc(uint seq, Vector3 position, Vector3 velocity, bool alive)
-        {
-            if (TryGetComponent<OwnerPrediction>(out var prediction)) prediction.OnServerState(seq, position, velocity, alive);
-        }
+        /// <summary>Sunucu: son uygulanan girdinin sıra numarası; sahibine tick paketiyle gider (<see cref="HeadSync"/>).</summary>
+        public uint LastAppliedSeq => _lastAppliedSeq;
+
+        public Projectile ProjectilePrefab => projectilePrefab;
 
         public override void OnGainedOwnership()
         {
@@ -152,10 +150,6 @@ namespace Knockheads.Game
 
         void ServerPlayerStep()
         {
-            // Önceki adımın sonucu: son uygulanan girdi (henüz yoksa 0) ve fizik adımından sonraki durum.
-            // Girdi gelmeden de gönderilir: istemci tahmine ilk durumla başlar.
-            OwnerStateRpc(_lastAppliedSeq, _rb.position, _rb.linearVelocity, Alive.Value);
-
             while (_inputQueue.Count > MaxInputQueue)
             {
                 using var e = _inputQueue.Keys.GetEnumerator();
@@ -217,33 +211,11 @@ namespace Knockheads.Game
 
             var id = _nextProjectileId++;
             Instantiate(projectilePrefab, spawnPos, Quaternion.identity).Launch(id, this, velocity, heavy);
-            FireEventRpc(id, spawnPos, velocity, heavy, (float)NetClock.Now);
+            HeadSync.QueueFire(id, Slot.Value, spawnPos, velocity, heavy, NetClock.Now);
         }
 
-        // --- mermi olayları (TAK-003: mermi ağ nesnesi değil, olay olarak gönderilir;
-        //     TAK-012: her olay sunucu zamanıyla damgalanır, istemci gösterim saatine göre uygular) ---
-
+        // Mermi olayları tick paketiyle gider (HeadSync): sıkıştırılmış, zaman damgalı, iki kopya (bant iyileştirmesi)
         static ushort _nextProjectileId;
-
-        [Rpc(SendTo.NotServer)]
-        void FireEventRpc(ushort id, Vector3 position, Vector3 velocity, bool heavy, float time)
-        {
-            Instantiate(projectilePrefab, position, Quaternion.identity)
-                .LaunchClient(id, this, position, velocity, heavy, time);
-        }
-
-        // Garantili: kaybolan sekme olayı, yalnız zemine çarpan istemci mermisinin duvardan geçmesi demek (TAK-012)
-        [Rpc(SendTo.NotServer)]
-        public void ProjectileBounceRpc(ushort id, Vector3 position, Vector3 velocity, float time, byte kind, byte seq)
-        {
-            if (Projectile.Active.TryGetValue(id, out var p)) p.QueueCorrection(time, position, velocity, kind, seq);
-        }
-
-        [Rpc(SendTo.NotServer)]
-        public void ProjectileEndRpc(ushort id, float time)
-        {
-            if (Projectile.Active.TryGetValue(id, out var p)) p.QueueEnd(time);
-        }
 
         /// <summary>Sunucu: merminin çarpması sonucu hasar.</summary>
         public void TakeHit(Head shooter, int damage)

@@ -101,6 +101,7 @@ namespace Knockheads.Game
         {
             Init(id, shooter, heavy, false);
             _startTime = fireTime;
+            _endTime = fireTime + GameConfig.ProjectileLifetime; // ömrü dolanı istemci kendisi siler (bitiş olayı gitmez)
             _startPos = position;
             _startVel = velocity;
             SetVisible(false);
@@ -124,18 +125,20 @@ namespace Knockheads.Game
         /// <summary>İstemci: sunucunun sekme anındaki durumu; gösterim saati o ana gelince uygulanır.</summary>
         public void QueueCorrection(double time, Vector3 position, Vector3 velocity, byte kind, byte seq)
         {
+            if (seq <= _lastSeq && _lastSeq != 0) return; // ikinci kopya ya da eski
+            foreach (var pending in _pending) if (pending.seq == seq) return;
             var i = _pending.Count;
             while (i > 0 && _pending[i - 1].t > time) i--; // güvenilmez teslimde sıra bozulabilir
             _pending.Insert(i, (time, position, velocity, kind, seq));
         }
 
-        public void QueueEnd(double time) => _endTime = time;
+        public void QueueEnd(double time) => _endTime = System.Math.Min(_endTime, time);
 
         void FixedUpdate()
         {
             if (_authoritative)
             {
-                if (Time.time >= _dieAt) { End(); return; }
+                if (Time.time >= _dieAt) { Remove(); return; } // ömür: istemci kendisi bilir
                 DriftCheck();
                 return;
             }
@@ -244,7 +247,7 @@ namespace Knockheads.Game
                 _eventThisStep = true;
                 var kind = collision.collider.TryGetComponent<Head>(out _) ? KindHead
                     : collision.collider.TryGetComponent<Projectile>(out _) ? KindProjectile : KindObstacle;
-                _shooter.ProjectileBounceRpc(_id, _rb.position, _rb.linearVelocity, (float)NetClock.Now, kind, ++_sentSeq);
+                HeadSync.QueueBounce(_id, kind, ++_sentSeq, _heavy, _rb.position, _rb.linearVelocity, NetClock.Now);
             }
         }
 
@@ -261,7 +264,7 @@ namespace Knockheads.Game
                 var dx = v.x - _lastVel.x;
                 var dz = v.z - _lastVel.z;
                 if (dx * dx + dz * dz > DriftThreshold * DriftThreshold)
-                    _shooter.ProjectileBounceRpc(_id, _rb.position, v, (float)NetClock.Now, KindDrift, ++_sentSeq);
+                    HeadSync.QueueBounce(_id, KindDrift, ++_sentSeq, _heavy, _rb.position, v, NetClock.Now);
             }
             _lastVel = v;
             _hasLastVel = true;
@@ -270,7 +273,7 @@ namespace Knockheads.Game
 
         void End()
         {
-            if (_shooter != null && _shooter.IsSpawned) _shooter.ProjectileEndRpc(_id, (float)NetClock.Now);
+            HeadSync.QueueEnd(_id, NetClock.Now); // yalnız sekme sınırıyla biten mermi
             Remove();
         }
 

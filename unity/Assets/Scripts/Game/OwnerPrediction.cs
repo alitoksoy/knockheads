@@ -44,6 +44,9 @@ namespace Knockheads.Game
 
         public static float MouseSensitivity = 2.5f;
 
+        /// <summary>Son gönderilen girdinin sıra numarası (tick paketindeki 16 bitlik sırayı açmak için).</summary>
+        public uint CurrentSeq => _seq;
+
         /// <summary>Atış yükselme açısı (derece): takip kamerasında fare dikey, yukarıdan görünümde fare tekerleği.</summary>
         public float Pitch { get; private set; }
 
