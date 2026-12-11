@@ -337,6 +337,12 @@ atışları gösterir, ortada kalan sayı yazar; doldurulurken sarı yay dolar v
 için `-teamSize` eklendi; `tools/oyna.sh` varsayılanı takım başına 4 (ölçümler 10 ile). Doldurma süresi ve
 ağır mühimmat değerleri henüz oyunla denenmedi (AK-015 açık).
 
+Silah seçimi (11.12.2026): girdi bayrağının 1–3. bitleri seçili mühimmat indeksini taşır (en çok 8 tür; eski
+"ağır" biti 1 numaralı türle aynı, paket boyu değişmedi). Sunucu yalnız seçili türle ateş eder; seçili tür boşsa,
+dolduruluyorsa ya da ağır hakkı bittiyse atış olmaz, başka türe kendiliğinden geçilmez. Seçim istemcide:
+1/2, Q, sağ tık, takip kamerasında tekerlek, göstergede halkaya tık (oradaki tık ateş sayılmaz). Takip
+kamerasında nişangahın altında seçili tür ve kalan atış yazar. 4 istemcili koşu: bant yükü 52 kbps, hata yok.
+
 Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
 kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
 aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her

@@ -31,7 +31,7 @@ namespace Knockheads.Game
         void Update()
         {
             if (!_self.IsOwnedByServer) return; // oyuncu kontrolünde
-            if (Match == null || !_self.Alive.Value) { _self.SetInput(Vector2.zero, Vector3.forward, false, false); return; }
+            if (Match == null || !_self.Alive.Value) { _self.SetInput(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic); return; }
 
             if (Time.time >= _nextRetarget || _target == null || !_target.Alive.Value)
             {
@@ -40,7 +40,7 @@ namespace Knockheads.Game
                 if (Random.value < 0.1f) _strafeSign = -_strafeSign;
             }
 
-            if (_target == null) { _self.SetInput(Vector2.zero, Vector3.forward, false, false); return; }
+            if (_target == null) { _self.SetInput(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic); return; }
 
             var toTarget = _target.transform.position - transform.position;
             toTarget.y = 0f;
@@ -59,7 +59,7 @@ namespace Knockheads.Game
 
             var fire = dist < FireRange;
             var heavy = fire && _self.HeavyLeft > 0 && Random.value < 0.05f;
-            _self.SetInput(move, aim, fire, heavy);
+            _self.SetInput(move, aim, fire, heavy ? AmmoConfig.Heavy : AmmoConfig.Basic);
         }
     }
 }

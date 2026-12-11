@@ -115,6 +115,8 @@ namespace Knockheads.Game
             if (Human && CameraFollow.Current == CameraFollow.Mode.TopDown)
                 Pitch = Mathf.Clamp(Pitch + Input.mouseScrollDelta.y * 5f, 0f, GameConfig.MaxAimPitch);
 
+            if (Human) UpdateWeaponSelection();
+
             if (!_active) return;
             _visualOffset *= Mathf.Exp(-Time.deltaTime / SmoothTime);
             transform.position = _pos + _visualOffset;
@@ -209,7 +211,43 @@ namespace Knockheads.Game
             }
         }
 
-        /// <summary>Klavye (WASD / ok tuşları) ve fare: sol tık ateş, sağ tık ağır mermi. Kamera sabit yönde baktığı için eksenler dünya eksenidir.</summary>
+        /// <summary>Seçili mühimmat (AmmoConfig indeksi). Sol tık seçili türle ateş eder.</summary>
+        public static int SelectedWeapon = AmmoConfig.Basic;
+
+        /// <summary>Kullanılabilir mi: ağır mühimmatın maç hakkı bitmiş olabilir.</summary>
+        public bool CanUse(int weapon) => weapon != AmmoConfig.Heavy || _head.HeavyLeft > 0;
+
+        public void SelectWeapon(int weapon)
+        {
+            if (weapon < 0 || weapon >= AmmoConfig.Count || !CanUse(weapon)) return;
+            SelectedWeapon = weapon;
+        }
+
+        /// <summary>Sıradaki kullanılabilir türe geçer (dir: +1 ileri, -1 geri).</summary>
+        public void CycleWeapon(int dir = 1)
+        {
+            for (var k = 1; k <= AmmoConfig.Count; k++)
+            {
+                var w = ((SelectedWeapon + dir * k) % AmmoConfig.Count + AmmoConfig.Count) % AmmoConfig.Count;
+                if (CanUse(w)) { SelectedWeapon = w; return; }
+            }
+        }
+
+        /// <summary>Silah seçimi: 1/2… doğrudan, Q ya da sağ tık sıradaki, takip kamerasında tekerlek;
+        /// göstergedeki halkaya tıklamak da seçer (ClientHud). Hakkı biten tür bırakılır.</summary>
+        void UpdateWeaponSelection()
+        {
+            for (var i = 0; i < AmmoConfig.Count && i < 9; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SelectWeapon(i);
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(1)) CycleWeapon();
+            if (CameraFollow.Current == CameraFollow.Mode.Chase && Mathf.Abs(Input.mouseScrollDelta.y) > 0.1f)
+                CycleWeapon(Input.mouseScrollDelta.y > 0 ? -1 : 1);
+            if (!CanUse(SelectedWeapon)) SelectedWeapon = AmmoConfig.Basic;
+        }
+
+        static bool FirePressed => Input.GetMouseButton(0) && !Knockheads.Net.ClientHud.PointerOverHud;
+
+        /// <summary>Klavye (WASD / ok tuşları) ve fare: sol tık seçili mühimmatla ateş. Kamera sabit yönde baktığı için eksenler dünya eksenidir.</summary>
         InputFrame ReadHuman()
         {
             var move = Vector2.zero;
@@ -225,8 +263,7 @@ namespace Knockheads.Game
                 var world = yaw * new Vector3(move.x, 0f, move.y);
                 move = new Vector2(world.x, world.z);
                 AimDirection = yaw * Vector3.forward;
-                var heavyC = Input.GetMouseButton(1);
-                return InputFrame.Create(move, AimDirection, Input.GetMouseButton(0) || heavyC, heavyC, Pitch);
+                return InputFrame.Create(move, AimDirection, FirePressed, SelectedWeapon, Pitch);
             }
 
             var cam = Camera.main;
@@ -242,9 +279,7 @@ namespace Knockheads.Game
                 }
             }
 
-            var heavy = Input.GetMouseButton(1);
-            var fire = Input.GetMouseButton(0) || heavy;
-            return InputFrame.Create(move, AimDirection, fire, heavy, Pitch);
+            return InputFrame.Create(move, AimDirection, FirePressed, SelectedWeapon, Pitch);
         }
 
         /// <summary>İnsan yerine: en yakın rakibe yaklaş, yakında yan yan dolaş, nişan al ve ateş et.</summary>
@@ -263,7 +298,7 @@ namespace Knockheads.Game
                 _nextRetarget = Time.time + 0.5f;
                 if (Random.value < 0.15f) _strafeSign = -_strafeSign;
             }
-            if (_target == null) return InputFrame.Create(Vector2.zero, Vector3.forward, false, false);
+            if (_target == null) return InputFrame.Create(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic);
 
             var to = _target.transform.position - _pos;
             to.y = 0f;
@@ -272,7 +307,7 @@ namespace Knockheads.Game
             var side = Vector3.Cross(Vector3.up, dir) * _strafeSign;
             var moveWorld = dist > 9f ? dir + side * 0.3f : side - dir * 0.2f;
             AimDirection = dir;
-            return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, false);
+            return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, SelectedWeapon);
         }
     }
 }

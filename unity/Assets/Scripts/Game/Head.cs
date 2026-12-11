@@ -39,7 +39,8 @@ namespace Knockheads.Game
         Vector2 _move;
         Vector3 _aim = Vector3.forward;
         float _pitch;
-        bool _fire, _heavy;
+        bool _fire;
+        int _weapon; // seçili mühimmat (AmmoConfig indeksi)
         float _protectedUntil;
 
         // sunucu: mühimmat türü başına şarjör (MHM-FR-050…060)
@@ -83,13 +84,13 @@ namespace Knockheads.Game
         void ApplyTeamColor(byte _, byte team) =>
             GetComponent<Renderer>().material.color = GameConfig.TeamColors[team % GameConfig.TeamColors.Length];
 
-        public void SetInput(Vector2 move, Vector3 aim, bool fire, bool heavy, float pitchDeg = 0f)
+        public void SetInput(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f)
         {
             _pitch = Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch);
             _move = Vector2.ClampMagnitude(move, 1f);
             if (aim.sqrMagnitude > 0.0001f) _aim = aim.normalized;
             _fire = fire;
-            _heavy = heavy;
+            _weapon = weapon;
         }
 
         // --- oyuncu kontrolü (ADR-008: istemci tahmini ve sunucu uzlaştırması) ---
@@ -145,7 +146,7 @@ namespace Knockheads.Game
                 // istemci ayrıldı, kafa bota döndü
                 _inputQueue.Clear();
                 _hasPlayerInput = false;
-                SetInput(Vector2.zero, Vector3.forward, false, false);
+                SetInput(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic);
             }
             else if (IsOwner && !TryGetComponent<OwnerPrediction>(out _))
             {
@@ -191,7 +192,7 @@ namespace Knockheads.Game
                 if (_inputQueue.Count == 0) _buffering = true;
             }
 
-            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Heavy, _lastInput.AimPitch);
+            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Weapon, _lastInput.AimPitch);
         }
 
         void FixedUpdate()
@@ -250,12 +251,15 @@ namespace Knockheads.Game
         }
 
         /// <summary>
-        /// Sunucu: atış isteğini şarjör kurallarıyla değerlendirir. Ağır istenip maç hakkı bittiyse temel atılır;
-        /// ağır doldurulurken atış yapılmaz (sağ tık ağır demektir).
+        /// Sunucu: atış isteğini seçili mühimmatın şarjör kurallarıyla değerlendirir. Başka türe kendiliğinden
+        /// geçilmez: seçili tür boşsa, dolduruluyorsa ya da (ağırda) maç hakkı bittiyse atış yapılmaz.
+        /// İstemci hakkı biten türden kendisi temel mühimmata döner.
         /// </summary>
         void TryFire()
         {
-            var type = _heavy && HeavyLeftNet.Value > 0 ? AmmoConfig.Heavy : AmmoConfig.Basic;
+            var type = _weapon;
+            if (type < 0 || type >= AmmoConfig.Count) return;
+            if (type == AmmoConfig.Heavy && HeavyLeftNet.Value == 0) { _shotsBlockedByMagazine++; return; }
             var now = NetClock.Now;
             if (_rounds[type] <= 0 || now < _nextShotAt[type]) { _shotsBlockedByMagazine++; return; }
 

@@ -27,7 +27,10 @@ tools/oyna.sh
 - `tools/oyna.sh` varsayılan olarak takım başına 4 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
 - Şarjör (YGD MHM-FR-050…070): temel 8 atış / 200 ms aralık / 2 sn doldurma, ağır 1 atış / 2 sn doldurma
   (maçta 5 hak). Botlar da aynı kurala uyar. Sağ altta mühimmat başına halka: dolu dilimler kalan atış,
-  ortada kalan sayı; doldururken sarı yay ve kalan saniye. Değerleri derlemeden denemek için: `tools/oyna.sh -ammo0 8,200,2000 -ammo1 1,0,3000`
+  ortada kalan sayı; doldururken sarı yay ve kalan saniye.
+- Silah seçimi: sol tık seçili mühimmatla ateş eder. Değiştirmek için `1` / `2`, `Q` ya da sağ tık (sıradaki),
+  takip kamerasında fare tekerleği; yukarıdan görünümde küçük halkaya tıklamak da seçer. Seçili tür büyük ve
+  sarı çerçeveli halkada, diğerleri yanında küçük. Ağır hakkı bitince temel mühimmata kendiliğinden dönülür. Değerleri derlemeden denemek için: `tools/oyna.sh -ammo0 8,200,2000 -ammo1 1,0,3000`
   (kapasite, aralık ms, doldurma ms; sunucu okur).
 - Gecikmeli ağı denemek için: `tools/oyna.sh -latency 150 -jitter 20 -loss 3`
   (ağ simülatörü iki tarafa da uygulanır; yalnız geliştirme derlemesinde çalışır).

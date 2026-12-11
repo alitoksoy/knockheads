@@ -12,11 +12,11 @@ namespace Knockheads.Game
         public sbyte MoveX, MoveY;
         public ushort AimAngle; // 0..65535 → 0..360°
         public byte AimPitch;   // derece
-        public byte Flags;      // 1 ateş, 2 ağır
+        public byte Flags;      // bit0 ateş, bit1-3 seçili mühimmat (AmmoConfig indeksi; 1 = ağır, eski bayrakla uyumlu)
 
         public Vector2 Move => new Vector2(MoveX, MoveY) / 127f;
         public bool Fire => (Flags & 1) != 0;
-        public bool Heavy => (Flags & 2) != 0;
+        public int Weapon => (Flags >> 1) & 7;
 
         public Vector3 Aim
         {
@@ -27,7 +27,7 @@ namespace Knockheads.Game
             }
         }
 
-        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, bool heavy, float pitchDeg = 0f)
+        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f)
         {
             move = Vector2.ClampMagnitude(move, 1f);
             var angle = Mathf.Atan2(aim.z, aim.x);
@@ -38,7 +38,7 @@ namespace Knockheads.Game
                 MoveY = (sbyte)Mathf.RoundToInt(move.y * 127f),
                 AimAngle = (ushort)(Mathf.RoundToInt(angle / (Mathf.PI * 2f) * 65536f) & 0xFFFF),
                 AimPitch = (byte)Mathf.RoundToInt(Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch)),
-                Flags = (byte)((fire ? 1 : 0) | (heavy ? 2 : 0)),
+                Flags = (byte)((fire ? 1 : 0) | ((Mathf.Clamp(weapon, 0, 7) & 7) << 1)),
             };
         }
 

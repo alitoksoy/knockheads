@@ -125,6 +125,7 @@ namespace Knockheads.Net
             if (graphical)
             {
                 OwnerPrediction.Human = !HasArg("-autopilot");
+                OwnerPrediction.SelectedWeapon = Mathf.Clamp(IntArg("-weapon", 1) - 1, 0, AmmoConfig.Count - 1); // test için başlangıç seçimi (1 = temel)
                 var cam = Camera.main;
                 if (cam != null && cam.GetComponent<CameraFollow>() == null) cam.gameObject.AddComponent<CameraFollow>();
                 CameraFollow.SetMode(StringArg("-camera", "") == "chase" ? CameraFollow.Mode.Chase : CameraFollow.Mode.TopDown);
