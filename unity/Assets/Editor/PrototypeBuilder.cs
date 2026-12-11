@@ -178,6 +178,7 @@ namespace Knockheads.EditorTools
             var q = ArenaSize / 2f;
             var go = Box(parent, $"Ground_{type}", center, new Vector3(q, 1, q), Mat($"Ground_{type}", color));
             go.AddComponent<GroundZone>().Type = type;
+            go.layer = Projectile.Layers.Ground; // istemci mermileri yalnız bu katmana çarpar
         }
 
         static void Ramp(Transform parent, string name, Vector3 pos, Material mat, float angle)

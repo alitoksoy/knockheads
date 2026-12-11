@@ -10,7 +10,8 @@ namespace Knockheads.Net
     /// Kafa konumlarını NetworkTransform yerine tek, sıkıştırılmış anlık görüntü mesajıyla yollar (TAK-003 optimizasyon 2).
     /// Paket: [ushort tick][byte adet] + kafa başına [byte slot][short x][short y][short z] (santimetre).
     /// Sunucu her tick'te yalnız hareket eden kafaları, her <see cref="KeyframeEvery"/> tick'te hepsini gönderir; teslim güvenilmez.
-    /// İstemci gelen konumları alış zamanıyla tamponlar ve <see cref="InterpDelay"/> geriden ara değer bularak gösterir.
+    /// Paketteki tick NGO'nun sunucu tick'idir; istemci konumları sunucu zamanıyla tamponlar ve <see cref="NetClock.Render"/>
+    /// anına göre ara değer bularak gösterir (TAK-012). Böylece varış titreşimi konuma yansımaz, mermilerle aynı zaman çizgisinde kalır.
     /// </summary>
     public sealed class HeadSync : MonoBehaviour
     {
@@ -19,18 +20,15 @@ namespace Knockheads.Net
         const float CmPerMeter = 100f;
         const float TeleportDistance = 5f;
 
-        public static float InterpDelay = 0.1f;
-
         public MatchManager Match { get; set; }
 
         NetworkManager _nm;
         bool _server;
-        ushort _tick;
         readonly Dictionary<int, Vector3Int> _lastSent = new();
 
-        // istemci tamponu: slot -> (alış zamanı, konum) listesi
-        readonly Dictionary<int, List<(float t, Vector3 p)>> _buffers = new();
-        float _sendInterval = 1f / 30f;
+        // istemci tamponu: slot -> (sunucu zamanı, konum) listesi
+        readonly Dictionary<int, List<(double t, Vector3 p)>> _buffers = new();
+        double _sendInterval = 1.0 / 30;
 
         public static int LastPacketBytes { get; private set; }
 
@@ -54,14 +52,14 @@ namespace Knockheads.Net
         {
             _nm = nm;
             _server = true;
-            _sendInterval = 1f / tickRate;
+            _sendInterval = 1.0 / tickRate;
             _nm.NetworkTickSystem.Tick += OnServerTick;
         }
 
         public void StartClient(NetworkManager nm, uint tickRate)
         {
             _nm = nm;
-            _sendInterval = 1f / tickRate;
+            _sendInterval = 1.0 / tickRate;
             _nm.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, OnSnapshot);
         }
 
@@ -77,11 +75,12 @@ namespace Knockheads.Net
         void OnServerTick()
         {
             if (Match == null || _nm.ConnectedClientsIds.Count == 0) return;
-            var keyframe = _tick % KeyframeEvery == 0;
+            var tick = _nm.ServerTime.Tick;
+            var keyframe = tick % KeyframeEvery == 0;
             var heads = Match.Heads;
 
             using var writer = new FastBufferWriter(3 + heads.Count * 7, Allocator.Temp);
-            writer.WriteValueSafe(_tick);
+            writer.WriteValueSafe((ushort)tick);
             var countPos = writer.Position;
             writer.WriteValueSafe((byte)0);
             byte count = 0;
@@ -97,7 +96,6 @@ namespace Knockheads.Net
                 writer.WriteValueSafe((short)q.z);
                 count++;
             }
-            _tick++;
             if (count == 0) return;
 
             var end = writer.Position;
@@ -117,8 +115,11 @@ namespace Knockheads.Net
 
         void OnSnapshot(ulong sender, FastBufferReader reader)
         {
-            var now = Time.time;
             reader.ReadValueSafe(out ushort tick);
+            // 16 bitlik tick'i istemcinin sunucu tick tahmini çevresinde aç
+            var localTick = _nm.ServerTime.Tick;
+            var fullTick = localTick + (short)(ushort)(tick - (ushort)localTick);
+            var t = fullTick * _sendInterval;
 
             var real = Time.realtimeSinceStartup;
             if (_lastTick.HasValue)
@@ -150,17 +151,18 @@ namespace Knockheads.Net
                 reader.ReadValueSafe(out short z);
                 var p = new Vector3(x, y, z) / CmPerMeter;
 
-                if (!_buffers.TryGetValue(slot, out var buf)) _buffers[slot] = buf = new List<(float, Vector3)>(8);
+                if (!_buffers.TryGetValue(slot, out var buf)) _buffers[slot] = buf = new List<(double, Vector3)>(8);
 
                 if (buf.Count > 0)
                 {
                     var (lastT, lastP) = buf[^1];
+                    if (t <= lastT) continue; // sırası bozuk ya da yinelenen paket
                     // Işınlanma (ölüm/doğma): ara değer bulmadan atla
                     if ((p - lastP).sqrMagnitude > TeleportDistance * TeleportDistance) buf.Clear();
                     // Duran kafa yeniden hareket ediyor: boşluğu son konumla doldur, eski noktadan süzülmesin
-                    else if (now - lastT > _sendInterval * 1.5f) buf.Add((now - _sendInterval, lastP));
+                    else if (t - lastT > _sendInterval * 1.5) buf.Add((t - _sendInterval, lastP));
                 }
-                buf.Add((now, p));
+                buf.Add((t, p));
                 if (buf.Count > 8) buf.RemoveRange(0, buf.Count - 8);
             }
         }
@@ -168,7 +170,7 @@ namespace Knockheads.Net
         void Update()
         {
             if (_server || _nm == null || !_nm.IsConnectedClient) return;
-            var renderTime = Time.time - InterpDelay;
+            var renderTime = NetClock.Render;
 
             foreach (var (slot, buf) in _buffers)
             {
@@ -178,7 +180,7 @@ namespace Knockheads.Net
 
                 // Tampon boşalması: yakın zamanda hareket eden kafa için gösterim zamanı en yeni noktayı geçti
                 var newest = buf[^1].t;
-                if (buf.Count >= 2 && Time.time - newest < 0.5f && buf[^1].p != buf[^2].p)
+                if (buf.Count >= 2 && renderTime - newest < 0.5 && buf[^1].p != buf[^2].p)
                 {
                     _renderSamples++;
                     if (renderTime > newest) _underruns++;
@@ -186,7 +188,7 @@ namespace Knockheads.Net
             }
         }
 
-        static Vector3 Sample(List<(float t, Vector3 p)> buf, float time)
+        static Vector3 Sample(List<(double t, Vector3 p)> buf, double time)
         {
             if (time <= buf[0].t) return buf[0].p;
             for (var i = 1; i < buf.Count; i++)
@@ -194,7 +196,7 @@ namespace Knockheads.Net
                 if (time > buf[i].t) continue;
                 var (t0, p0) = buf[i - 1];
                 var (t1, p1) = buf[i];
-                return Vector3.Lerp(p0, p1, (time - t0) / Mathf.Max(t1 - t0, 0.0001f));
+                return Vector3.Lerp(p0, p1, (float)((time - t0) / System.Math.Max(t1 - t0, 0.0001)));
             }
             return buf[^1].p; // en yeni noktayı geçtik: ileri tahmin yok, beklet
         }

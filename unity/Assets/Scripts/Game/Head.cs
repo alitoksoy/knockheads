@@ -1,3 +1,4 @@
+using Knockheads.Net;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -102,30 +103,33 @@ namespace Knockheads.Game
             var velocity = dir * speed + _rb.linearVelocity; // FZK-FR-020: oyuncunun hızı eklenir
 
             var id = _nextProjectileId++;
-            Instantiate(projectilePrefab, spawnPos, Quaternion.identity).Launch(id, this, velocity, heavy, true);
-            FireEventRpc(id, spawnPos, velocity, heavy);
+            Instantiate(projectilePrefab, spawnPos, Quaternion.identity).Launch(id, this, velocity, heavy);
+            FireEventRpc(id, spawnPos, velocity, heavy, (float)NetClock.Now);
         }
 
-        // --- mermi olayları (TAK-003: mermi ağ nesnesi değil, olay olarak gönderilir) ---
+        // --- mermi olayları (TAK-003: mermi ağ nesnesi değil, olay olarak gönderilir;
+        //     TAK-012: her olay sunucu zamanıyla damgalanır, istemci gösterim saatine göre uygular) ---
 
         static ushort _nextProjectileId;
 
         [Rpc(SendTo.NotServer)]
-        void FireEventRpc(ushort id, Vector3 position, Vector3 velocity, bool heavy)
+        void FireEventRpc(ushort id, Vector3 position, Vector3 velocity, bool heavy, float time)
         {
-            Instantiate(projectilePrefab, position, Quaternion.identity).Launch(id, this, velocity, heavy, false);
+            Instantiate(projectilePrefab, position, Quaternion.identity)
+                .LaunchClient(id, this, position, velocity, heavy, time);
         }
 
-        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
-        public void ProjectileBounceRpc(ushort id, Vector3 position, Vector3 velocity)
+        // Garantili: kaybolan sekme olayı, yalnız zemine çarpan istemci mermisinin duvardan geçmesi demek (TAK-012)
+        [Rpc(SendTo.NotServer)]
+        public void ProjectileBounceRpc(ushort id, Vector3 position, Vector3 velocity, float time, byte kind, byte seq)
         {
-            if (Projectile.Active.TryGetValue(id, out var p)) p.Correct(position, velocity);
+            if (Projectile.Active.TryGetValue(id, out var p)) p.QueueCorrection(time, position, velocity, kind, seq);
         }
 
         [Rpc(SendTo.NotServer)]
-        public void ProjectileEndRpc(ushort id)
+        public void ProjectileEndRpc(ushort id, float time)
         {
-            if (Projectile.Active.TryGetValue(id, out var p)) p.Remove();
+            if (Projectile.Active.TryGetValue(id, out var p)) p.QueueEnd(time);
         }
 
         /// <summary>Sunucu: merminin çarpması sonucu hasar.</summary>

@@ -12,7 +12,7 @@ namespace Knockheads.Net
     /// <summary>
     /// Komut satırından sunucu veya gözlemci istemci başlatır (YTD ADR-002, ADR-008; TAK-003 prototipi).
     /// Sunucu:   -server [-port 7777] [-tick 30] [-physicsHz 30] [-duration 120] [-metrics yol.csv]
-    /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-duration 120]
+    /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-tick 30] [-physicsHz 30] [-interp 0.05] [-duration 120]
     /// Ağ koşulu (ikisinde de, geliştirme derlemesi gerekir): [-latency RTT_ms] [-jitter ms] [-loss yüzde]
     /// Argüman yoksa hiçbir şey başlatmaz (editörde elle test için).
     /// </summary>
@@ -25,6 +25,11 @@ namespace Knockheads.Net
         NetworkManager _nm;
         ServerMetrics _metrics;
         HeadSync _clientSync;
+        int _connectAttempts;
+        float _connectSeconds = -1;
+
+        const float ConnectTimeout = 5f;   // TAK-012: bu sürede bağlanamazsa yeniden dene
+        const int MaxConnectAttempts = 3;
 
         void Start()
         {
@@ -43,11 +48,11 @@ namespace Knockheads.Net
 
             Application.runInBackground = true;
             _nm.NetworkConfig.TickRate = (uint)tick;
+            Time.fixedDeltaTime = 1f / physicsHz; // istemci ve sunucu aynı fizik adımını kullanır (TAK-012)
 
             if (isServer)
             {
                 Application.targetFrameRate = physicsHz;
-                Time.fixedDeltaTime = 1f / physicsHz;
                 transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
                 if (!_nm.StartServer()) { Debug.LogError("[Server] başlatılamadı"); Quit(1); return; }
                 ApplyNetworkConditions(transport, "Server");
@@ -65,17 +70,49 @@ namespace Knockheads.Net
             else
             {
                 Application.targetFrameRate = 60;
+                NetClock.ExtraDelay = float.TryParse(StringArg("-interp", null), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture, out var interp) ? interp : 0.05f;
                 transport.SetConnectionData(StringArg("-ip", "127.0.0.1"), port);
-                if (!_nm.StartClient()) { Debug.LogError("[Client] başlatılamadı"); Quit(1); return; }
-                ApplyNetworkConditions(transport, "Client");
                 _clientSync = gameObject.AddComponent<HeadSync>();
-                _clientSync.StartClient(_nm, (uint)tick);
                 _nm.OnClientConnectedCallback += id => Debug.Log($"[Client] bağlandı, id {id}");
                 _nm.OnClientDisconnectCallback += _ => Debug.Log("[Client] bağlantı koptu");
+                Projectile.Layers.ConfigureClient();
+                StartCoroutine(ConnectWithRetry(transport, (uint)tick));
                 InvokeRepeating(nameof(LogClientProjectiles), 5f, 5f);
             }
 
             StartCoroutine(StopAfter(duration));
+        }
+
+        void Update() => NetClock.Sync(_nm);
+
+        /// <summary>
+        /// TAK-012: kayıplı ağda bağlantı kurulumu ara sıra takılıyor (prototipte 12 denemede 1, hata vermeden).
+        /// İstemci <see cref="ConnectTimeout"/> içinde bağlanamazsa kapatıp yeniden dener.
+        /// </summary>
+        IEnumerator ConnectWithRetry(UnityTransport transport, uint tick)
+        {
+            var started = Time.realtimeSinceStartup;
+            for (_connectAttempts = 1; _connectAttempts <= MaxConnectAttempts; _connectAttempts++)
+            {
+                if (!_nm.StartClient()) { Debug.LogError("[Client] başlatılamadı"); Quit(1); yield break; }
+                ApplyNetworkConditions(transport, "Client");
+                _clientSync.StartClient(_nm, tick);
+
+                var deadline = Time.realtimeSinceStartup + ConnectTimeout;
+                while (!_nm.IsConnectedClient && Time.realtimeSinceStartup < deadline) yield return null;
+                if (_nm.IsConnectedClient)
+                {
+                    _connectSeconds = Time.realtimeSinceStartup - started;
+                    yield break;
+                }
+
+                Debug.LogWarning($"[Client] {ConnectTimeout} sn içinde bağlanamadı, deneme {_connectAttempts}/{MaxConnectAttempts}");
+                _nm.Shutdown();
+                while (_nm.ShutdownInProgress) yield return null;
+                yield return null;
+            }
+            Debug.LogError("[Client] bağlantı kurulamadı");
         }
 
         void LogClientProjectiles() =>
@@ -92,7 +129,11 @@ namespace Knockheads.Net
                 Debug.Log(_metrics.Summary());
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
             }
-            if (_clientSync != null) Debug.Log(ClientSummary());
+            if (_clientSync != null)
+            {
+                Debug.Log(ClientSummary());
+                Debug.Log("[ClientDiag] " + Projectile.DiagnosticSummary());
+            }
             _nm.Shutdown();
             Quit(0);
         }
@@ -102,7 +143,7 @@ namespace Knockheads.Net
             var rtt = _nm.IsConnectedClient ? _nm.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId) : 0;
             var n = Projectile.Corrections;
             var avg = n > 0 ? Projectile.CorrectionErrorSum / n : 0;
-            return $"[ClientSummary] rtt_ms={rtt} {_clientSync.ClientSummary()} " +
+            return $"[ClientSummary] connect_attempts={_connectAttempts} connect_s={_connectSeconds:0.00} rtt_ms={rtt} {_clientSync.ClientSummary()} " +
                    $"proj_corrections={n} proj_err_avg_m={avg:0.00} proj_err_max_m={Projectile.CorrectionErrorMax:0.00}";
         }
 

@@ -130,6 +130,51 @@ Notlar:
 4. **Bağlantı kurulumunda takılma riski var;** istemcide bağlantı zaman aşımı ve
    yeniden deneme mantığı gerekiyor.
 
+## TAK-012: mermi gecikme telafisi ve bağlantı dayanıklılığı (11.12.2026)
+
+**Yapılanlar:**
+
+- **Ortak saat (`NetClock`):** Sunucu olayları kendi zamanıyla damgalar. İstemci, NGO'nun sunucu zamanı
+  tahminini (tek yön gecikme + 50 ms geride, saniyede bir eşitlenir) 50 ms daha geriden gösterim saati
+  olarak kullanır (`-interp`, varsayılan 0,05 sn).
+- **Mermi olayları zaman damgalı:** İstemci atış, sekme ve bitiş olaylarını geliş anında değil, gösterim
+  saati olayın zamanına geldiğinde uygular; aradaki farkı balistik olarak ileri sarar.
+- **Kafa paketi** NGO'nun sunucu tick'ini taşır; kafalar da aynı gösterim saatiyle ara değerle gösterilir.
+- **İstemci fizik adımı** sunucuyla aynı (`-physicsHz`).
+- **İstemci mermisi yalnız zemine çarpar** (fizik katmanı 8 → yalnız katman 10). Kafa, engel, duvar ve
+  mermi sekmelerini sunucunun olayı belirler. Sekme olayı garantili teslimle gider.
+- **Bağlantı yeniden denemesi:** 5 sn içinde bağlanamayan istemci kapatıp yeniden dener (en çok 3).
+
+**Tanı:** Ağ koşulu yokken bile sapmanın uç değerleri 30+ m idi. Büyük hataların hepsinde istemcideki
+mermi, son düzeltmeden beri kendi başına 1–3 kez başka bir mermiye ya da engele çarpmıştı; bu çarpmalar
+sunucudakilerle aynı anda olmadığından yörünge ayrışıyordu (istemcide ~1.800 mermi–mermi, ~1.350 engel
+teması). Düzeltme olaylarında kayıp görülmedi.
+
+**Ölçüm** (30 Hz, 4 istemci; sapma, yerel kopya sekme anına geri sarılarak ölçüldü):
+
+| Profil | Bant | Sapma ort. / en çok | Geç düzeltme (> 1 fizik adımı) | Kafa takılması |
+|---|---|---|---|---|
+| Önce: ağ koşulu yok | 76 kbps | 0,43 / 20–34 m | ölçülmedi | %0,2 |
+| Önce: 150 ms, 20 ms, %3 | 75–78 kbps | 0,89–1,03 / 45–59 m | ölçülmedi | %0,2 |
+| Sonra: ağ koşulu yok | 75 kbps | 0,45 / 15 m | 0 | %0,2 |
+| Sonra: 150 ms, 20 ms, %3 | 75 kbps | 0,50–0,60 / 13–15 m | %9, ort. 116 ms | %0,1–0,2 |
+| Sonra: 150 ms, %3, `-interp 0.15` | 76 kbps | 0,49–0,58 / 25–50 m | %5, ort. 131 ms | ≤ %0,1 |
+
+"Önce" satırlarında sapma düzeltme anında ölçülmüştü; fizik adımı içindeki düz uçuş da sapmaya
+sayılıyordu. Ortalamalar bu yüzden doğrudan karşılaştırılamaz; uç değerler karşılaştırılabilir.
+
+**Değerlendirme:**
+
+1. Uç sapmalar 45–59 m'den 13–15 m'ye indi; büyük hata sayısı (> 5 m) 150 ms'de 4 istemcinin her birinde
+   ~18 (3.700 düzeltme içinde).
+2. Kalan ~0,45 m ortalama sapma ağ koşulundan bağımsız. Olası kaynak: zemin sekmeleri istemcide ayrı
+   hesaplanıyor ve iki taraf fizik adımını farklı anlarda atıyor (doğrudan ölçülmedi).
+3. Geç düzeltmelerin nedeni garantili olayın kayıptan sonra yeniden gönderilmesi. Gösterim payını
+   150 ms'ye çıkarmak sayıyı azalttı ama uç değerleri düzeltmedi; 50 ms'de kalındı.
+4. **Bağlantı yeniden denemesi gerçek koşulda çalıştı:** %3 kayıplı koşuda bir istemcinin ilk denemesi
+   takıldı, 5 sn sonra ikinci denemede bağlandı.
+5. Bant genişliği değişmedi (garantili sekme olayı ek yük getirmedi).
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin
@@ -154,17 +199,18 @@ Notlar:
 
 **Sonuç:** NGO, özel kafa paketi ve olay tabanlı mermiyle 20 oyunculu maç için hem
 sunucu yükü hem bant açısından uygun. Önerilen hedefe (ortalama ≤ 64 kbps, tepe
-≤ 128 kbps) 20 Hz'de neredeyse ulaşıldı. Gecikmeli ağda kafa hareketi sağlam; mermi
-görüntüsü için gecikme telafisi ve bağlantı kurulumu için yeniden deneme gerekiyor.
-AK-004'ün kapanması için bu ikisi ve girdi gönderen istemciyle kontrol hissi testi kaldı.
+≤ 128 kbps) 20 Hz'de neredeyse ulaşıldı. Gecikmeli ağda kafa hareketi sağlam. TAK-012 ile
+mermi sapmasının uç değerleri 13–15 m'ye indi ve bağlantı yeniden denemesi gerçek koşulda çalıştı;
+~0,45 m'lik ortalama sapma kaldı. AK-004'ün kapanması için girdi gönderen istemciyle kontrol hissi
+testi ve gerçek ortam (Linux, OVH, mobil ağ) ölçümü kaldı.
 
 ## Öneriler (sıradaki tur)
 
-1. **Mermi gecikme telafisi:** atış olayına sunucu tick'i eklenir; istemci mermiyi
-   geçen süre kadar ileri sarar. Sekme düzeltmesi anında atlamak yerine ~100 ms'de
-   yumuşatılır. Kaybolan düzeltmeye karşı her sekme olayı bir sonrakinde tekrarlanabilir.
-2. **Bağlantı dayanıklılığı:** istemcide bağlantı zaman aşımı (ör. 10 sn) ve yeniden
-   deneme; takılmanın nedeni (el sıkışma mesajı kaybı) ayrıca incelenmeli.
+1. **Kalan mermi sapması:** zemin sekmelerini de göndermek (≈ +10 kbps) ya da istemcide
+   zemin sekmesini sunucuyla aynı fizik adımı anına hizalamak; düzeltmeyi anında atlamak
+   yerine ~100 ms'de yumuşatmak.
+2. **Bağlantı takılmasının nedeni:** yeniden deneme çalışıyor; ilk denemenin neden
+   takıldığı (el sıkışma mesajı kaybı) ayrıca incelenmeli.
 3. **Sunucu kare hızı = tick hızının katı** (20 Hz tick için 60 ya da 20 kare/sn).
 4. **Girdi gönderen istemci:** istemci tahmini ve uzlaştırma (TAK-004); kontrol
    hissine göre tick 20 / 30 kararı (ADR-008).

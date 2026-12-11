@@ -1,0 +1,8 @@
+[ClientSummary] connect_attempts=1 connect_s=1.72 rtt_ms=216 snap_loss=4.1% arrival_ms=34.8 arrival_jitter_ms=7.8 underrun=0.2% proj_corrections=3696 proj_err_avg_m=0.50 proj_err_max_m=13.50
+[ClientDiag] err_by_kind(n/avg/max) head=679/0.52/7.9 obstacle=1224/0.57/6.6 projectile=1793/0.45/13.5 after_loss=0/0.00 big_errors(>5m)=18 late(>1 adım)=326/116ms client_contacts projectile=0 obstacle=0
+[ClientSummary] connect_attempts=1 connect_s=0.77 rtt_ms=233 snap_loss=3.6% arrival_ms=34.5 arrival_jitter_ms=7.1 underrun=0.1% proj_corrections=3789 proj_err_avg_m=0.56 proj_err_max_m=13.41
+[ClientDiag] err_by_kind(n/avg/max) head=700/0.55/8.0 obstacle=1250/0.62/8.2 projectile=1839/0.52/13.4 after_loss=0/0.00 big_errors(>5m)=34 late(>1 adım)=270/138ms client_contacts projectile=0 obstacle=0
+[ClientSummary] connect_attempts=1 connect_s=0.68 rtt_ms=234 snap_loss=4.3% arrival_ms=34.8 arrival_jitter_ms=7.4 underrun=0.2% proj_corrections=3779 proj_err_avg_m=0.60 proj_err_max_m=13.65
+[ClientDiag] err_by_kind(n/avg/max) head=696/0.64/7.9 obstacle=1249/0.65/7.3 projectile=1834/0.56/13.7 after_loss=0/0.00 big_errors(>5m)=38 late(>1 adım)=304/136ms client_contacts projectile=0 obstacle=0
+[ClientSummary] connect_attempts=1 connect_s=0.68 rtt_ms=233 snap_loss=3.7% arrival_ms=34.6 arrival_jitter_ms=6.5 underrun=0.2% proj_corrections=3789 proj_err_avg_m=0.52 proj_err_max_m=15.43
+[ClientDiag] err_by_kind(n/avg/max) head=700/0.54/12.6 obstacle=1250/0.58/15.4 projectile=1839/0.47/14.2 after_loss=0/0.00 big_errors(>5m)=27 late(>1 adım)=396/123ms client_contacts projectile=0 obstacle=0

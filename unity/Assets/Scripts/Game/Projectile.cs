@@ -1,28 +1,65 @@
 using System.Collections.Generic;
+using Knockheads.Net;
 using UnityEngine;
 
 namespace Knockheads.Game
 {
     /// <summary>
     /// Kafa ile aynı boyutta küre mermi (YGD FZK-FR-010). Ağ nesnesi değildir (TAK-003 optimizasyonu):
-    /// sunucu kendi kopyasını simüle eder ve atış, sekme, bitiş olaylarını atıcının <see cref="Head"/> RPC'leriyle
-    /// istemcilere yollar; istemci mermiyi yerelde simüle eder, sekmelerde sunucu konum ve hızıyla düzeltir.
-    /// Hasar ve sekme sayısı yalnız sunucuda hesaplanır.
+    /// sunucu kendi kopyasını simüle eder ve atış, sekme, bitiş olaylarını sunucu zamanıyla damgalayıp atıcının
+    /// <see cref="Head"/> RPC'leriyle istemcilere yollar. Hasar ve sekme sayısı yalnız sunucuda hesaplanır.
+    /// İstemci her olayı geliş anında değil, gösterim saati (<see cref="NetClock.Render"/>) olayın zamanına
+    /// geldiğinde uygular; aradaki farkı balistik olarak ileri sarar (TAK-012 gecikme telafisi).
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class Projectile : MonoBehaviour
     {
-        const float ClientGrace = 1f; // bitiş olayı kaybolursa istemci kopyası en geç bu kadar sonra silinir
+        const float ClientGrace = 1.5f; // bitiş olayı kaybolursa istemci kopyası en geç bu kadar sonra silinir
 
         public static readonly Dictionary<ushort, Projectile> Active = new();
+
+        /// <summary>Fizik katmanları (adsız katman numaraları; TagManager'a dokunmadan).</summary>
+        public static class Layers
+        {
+            public const int ClientProjectile = 8;
+            public const int Ground = 10;
+
+            /// <summary>İstemcide bir kez çağrılır: yerel mermi yalnız zemin katmanıyla çarpışır.</summary>
+            public static void ConfigureClient()
+            {
+                for (var l = 0; l < 32; l++) Physics.IgnoreLayerCollision(ClientProjectile, l, l != Ground);
+            }
+        }
         public static int AliveCount => Active.Count;
 
-        // istemci: sekme düzeltmesi geldiğinde yerel kopya sunucudan ne kadar uzaktaydı (gecikme etkisi)
+        // istemci: sekme düzeltmesi uygulandığında yerel kopya sunucunun aynı andaki konumundan ne kadar uzaktaydı
         public static int Corrections { get; private set; }
         public static double CorrectionErrorSum { get; private set; }
         public static float CorrectionErrorMax { get; private set; }
 
+        // tanı: hata, sunucudaki çarpma türüne (0 kafa, 1 engel/duvar, 2 mermi) ve önceki düzeltmenin kaybına göre
+        public const byte KindHead = 0, KindObstacle = 1, KindProjectile = 2;
+        static readonly int[] KindCount = new int[3];
+        static readonly double[] KindErrSum = new double[3];
+        static readonly float[] KindErrMax = new float[3];
+        static int _afterLossCount, _bigErrors, _bigLogged, _late;
+        static double _lateSum;
+        static double _afterLossErrSum;
+        static int _clientProjectileContacts, _clientObstacleContacts;
+
+        public static string DiagnosticSummary()
+        {
+            string K(int k) => KindCount[k] == 0 ? "0" : $"{KindCount[k]}/{KindErrSum[k] / KindCount[k]:0.00}/{KindErrMax[k]:0.0}";
+            var lossAvg = _afterLossCount > 0 ? _afterLossErrSum / _afterLossCount : 0;
+            return $"err_by_kind(n/avg/max) head={K(KindHead)} obstacle={K(KindObstacle)} projectile={K(KindProjectile)} " +
+                   $"after_loss={_afterLossCount}/{lossAvg:0.00} big_errors(>5m)={_bigErrors} " +
+                   $"late(>1 adım)={_late}/{(_late > 0 ? _lateSum / _late * 1000 : 0):0}ms " +
+                   $"client_contacts projectile={_clientProjectileContacts} obstacle={_clientObstacleContacts}";
+        }
+
         Rigidbody _rb;
+        Collider _collider;
+        Renderer _renderer;
         Head _shooter;
         ushort _id;
         bool _authoritative;
@@ -31,49 +68,148 @@ namespace Knockheads.Game
         float _dieAt;
         bool _hasHit;
 
-        void Awake() => _rb = GetComponent<Rigidbody>();
+        // istemci zaman çizgisi
+        bool _started;
+        double _startTime, _endTime = double.MaxValue;
+        Vector3 _startPos, _startVel;
+        readonly List<(double t, Vector3 p, Vector3 v, byte kind, byte seq)> _pending = new();
+        byte _lastSeq;          // istemci: son uygulanan düzeltmenin sıra numarası
+        byte _sentSeq;          // sunucu: gönderilen düzeltme sayısı
+        int _clientContactsSinceCorrection;
 
-        public void Launch(ushort id, Head shooter, Vector3 velocity, bool heavy, bool authoritative)
+        void Awake()
+        {
+            _rb = GetComponent<Rigidbody>();
+            _collider = GetComponent<Collider>();
+            _renderer = GetComponent<Renderer>();
+        }
+
+        /// <summary>Sunucu: mermiyi hemen başlat.</summary>
+        public void Launch(ushort id, Head shooter, Vector3 velocity, bool heavy)
+        {
+            Init(id, shooter, heavy, true);
+            _rb.linearVelocity = velocity;
+        }
+
+        /// <summary>İstemci: mermi, gösterim saati atış zamanına gelince görünür.</summary>
+        public void LaunchClient(ushort id, Head shooter, Vector3 position, Vector3 velocity, bool heavy, double fireTime)
+        {
+            Init(id, shooter, heavy, false);
+            _startTime = fireTime;
+            _startPos = position;
+            _startVel = velocity;
+            SetVisible(false);
+
+            // Yerel kopya yalnız zemine çarpar. Kafa, engel, duvar ve mermi sekmelerini sunucunun zaman damgalı olayı
+            // belirler: yerel çarpışmalar sunucudakilerle aynı anda olmadığından yörüngeyi ayırıyordu (TAK-012 tanısı).
+            gameObject.layer = Layers.ClientProjectile;
+        }
+
+        void Init(ushort id, Head shooter, bool heavy, bool authoritative)
         {
             _id = id;
             _shooter = shooter;
             _heavy = heavy;
             _authoritative = authoritative;
             if (heavy) _rb.mass *= GameConfig.HeavyMassMultiplier;
-            _rb.linearVelocity = velocity;
             _dieAt = Time.time + GameConfig.ProjectileLifetime + (authoritative ? 0f : ClientGrace);
-
-            // İstemci kafaları geçmişten (ara değer gecikmesi + ağ gecikmesi) gösterir; yerel kopyanın onlara çarpması
-            // sunucudan farklı bir sekmeye yol açar. Kafa çarpmasını sunucunun sekme düzeltmesi belirler.
-            if (!authoritative)
-            {
-                var own = GetComponent<Collider>();
-                foreach (var h in Head.All) Physics.IgnoreCollision(own, h.GetComponent<Collider>());
-            }
             Active[id] = this;
         }
 
-        /// <summary>İstemci: sunucunun sekme anındaki durumuna eşitle.</summary>
-        public void Correct(Vector3 position, Vector3 velocity)
+        /// <summary>İstemci: sunucunun sekme anındaki durumu; gösterim saati o ana gelince uygulanır.</summary>
+        public void QueueCorrection(double time, Vector3 position, Vector3 velocity, byte kind, byte seq)
         {
-            var error = Vector3.Distance(_rb.position, position);
-            Corrections++;
-            CorrectionErrorSum += error;
-            if (error > CorrectionErrorMax) CorrectionErrorMax = error;
-            _rb.position = position;
-            _rb.linearVelocity = velocity;
+            var i = _pending.Count;
+            while (i > 0 && _pending[i - 1].t > time) i--; // güvenilmez teslimde sıra bozulabilir
+            _pending.Insert(i, (time, position, velocity, kind, seq));
         }
+
+        public void QueueEnd(double time) => _endTime = time;
 
         void FixedUpdate()
         {
-            if (Time.time < _dieAt) return;
-            if (_authoritative) End();
-            else Remove();
+            if (_authoritative)
+            {
+                if (Time.time >= _dieAt) End();
+                return;
+            }
+
+            if (Time.time >= _dieAt) { Remove(); return; }
+            var now = NetClock.Render;
+
+            if (!_started)
+            {
+                if (now < _startTime) return;
+                var (p, v) = Ballistic(_startPos, _startVel, System.Math.Max(0, now - _startTime));
+                _rb.isKinematic = false;
+                _rb.position = p;
+                transform.position = p;
+                _rb.linearVelocity = v;
+                SetVisible(true);
+                _started = true;
+            }
+
+            while (_pending.Count > 0 && _pending[0].t <= now)
+            {
+                var c = _pending[0];
+                _pending.RemoveAt(0);
+                var (p, v) = Ballistic(c.p, c.v, now - c.t);
+                // Gerçek sapma: yerel kopyayı sekme anına geri sar ve sunucunun o andaki konumuyla karşılaştır.
+                // (Düzeltme ancak sonraki fizik adımında uygulanabildiği için bu aradaki düz uçuş sapmaya sayılmaz.)
+                var lag = now - c.t;
+                var (back, _) = Ballistic(_rb.position, _rb.linearVelocity, -lag);
+                var error = Vector3.Distance(back, c.p);
+                if (lag > Time.fixedDeltaTime * 1.5) { _late++; _lateSum += lag; }
+                Corrections++;
+                CorrectionErrorSum += error;
+                if (error > CorrectionErrorMax) CorrectionErrorMax = error;
+
+                var k = System.Math.Min((int)c.kind, 2);
+                KindCount[k]++;
+                KindErrSum[k] += error;
+                if (error > KindErrMax[k]) KindErrMax[k] = error;
+                var lostBefore = c.seq != (byte)(_lastSeq + 1);
+                if (lostBefore) { _afterLossCount++; _afterLossErrSum += error; }
+                if (error > 5f)
+                {
+                    _bigErrors++;
+                    if (_bigLogged++ < 15)
+                        Debug.Log($"[Diag] büyük hata {error:0.0} m, tür {c.kind}, sıra {c.seq} (önceki {_lastSeq}), " +
+                                  $"mermi yaşı {now - _startTime:0.00} sn, ağır {_heavy}, düzeltmeden beri yerel temas {_clientContactsSinceCorrection}, " +
+                                  $"yerel {_rb.position:F1} sunucu {p:F1}");
+                }
+                _lastSeq = c.seq;
+                _clientContactsSinceCorrection = 0;
+                _rb.position = p;
+                _rb.linearVelocity = v;
+            }
+
+            if (now >= _endTime) Remove();
+        }
+
+        /// <summary>Çarpışmasız kısa ileri sarma (dt genelde bir iki fizik adımı).</summary>
+        static (Vector3 p, Vector3 v) Ballistic(Vector3 p, Vector3 v, double dt)
+        {
+            var t = (float)dt;
+            var g = Physics.gravity;
+            return (p + v * t + 0.5f * t * t * g, v + g * t);
+        }
+
+        void SetVisible(bool visible)
+        {
+            _renderer.enabled = visible;
+            _collider.enabled = visible;
+            _rb.isKinematic = !visible;
         }
 
         void OnCollisionEnter(Collision collision)
         {
-            if (!_authoritative) return;
+            if (!_authoritative)
+            {
+                if (collision.collider.TryGetComponent<Projectile>(out _)) { _clientProjectileContacts++; _clientContactsSinceCorrection++; }
+                else if (!collision.collider.TryGetComponent<GroundZone>(out _)) { _clientObstacleContacts++; _clientContactsSinceCorrection++; }
+                return;
+            }
 
             if (!_hasHit && collision.collider.TryGetComponent<Head>(out var head) && head != _shooter)
             {
@@ -84,12 +220,16 @@ namespace Knockheads.Game
             if (++_bounces > GameConfig.MaxBounces) End();
             // Zemin sekmesi istemcide de aynı hesaplanır; düzeltme yalnız kafa/engel/duvar çarpmasında gider
             else if (_shooter != null && !collision.collider.TryGetComponent<GroundZone>(out _))
-                _shooter.ProjectileBounceRpc(_id, _rb.position, _rb.linearVelocity);
+            {
+                var kind = collision.collider.TryGetComponent<Head>(out _) ? KindHead
+                    : collision.collider.TryGetComponent<Projectile>(out _) ? KindProjectile : KindObstacle;
+                _shooter.ProjectileBounceRpc(_id, _rb.position, _rb.linearVelocity, (float)NetClock.Now, kind, ++_sentSeq);
+            }
         }
 
         void End()
         {
-            if (_shooter != null && _shooter.IsSpawned) _shooter.ProjectileEndRpc(_id);
+            if (_shooter != null && _shooter.IsSpawned) _shooter.ProjectileEndRpc(_id, (float)NetClock.Now);
             Remove();
         }
 
