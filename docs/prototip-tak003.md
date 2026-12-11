@@ -236,6 +236,36 @@ pencerede doğrulanmadı.
 Bilinen eksikler: kendi atışın mermisi gecikmeyle görünür (girdi onayı + gösterim payı, yerelde ~100–150 ms);
 mermi ve kafa aynı boyutta ve renksiz mermiler kalabalıkta karışabilir; ses ve vuruş efekti yok.
 
+## İlk oyun testi geri bildirimi (11.12.2026)
+
+Kullanıcı `tools/oyna.sh` ile oynadı. Geri bildirim ve yapılanlar:
+
+1. **Takip kamerası:** yukarıdan görünüme ek olarak kafanın arkasından/üstünden kamera (V ile geçiş).
+   Takip modunda fare yatayda döndürür, W ileri; imleç kilitlenir; ortada nişangah.
+2. **Mermiler çabuk enerji kaybediyordu:** zemin teması sekme sayılıyordu (3 sekmede mermi bitiyordu) ve
+   mermi sürtünmeyle yavaşlıyordu. **Karar (kullanıcı):** zemin teması sekme sayılmaz, sınır yalnız
+   kafa/engel/duvar/mermi çarpmaları için. Mermi malzemesi: sürtünme 0, sekme 0,8, dönme kapalı, sönüm 0.
+   Normal atış zeminde hız kaybetmeden kayar.
+3. **Açılı atış:** girdiye 0–45° yükselme açısı eklendi (girdi 7 bayt); takip kamerasında fare dikey,
+   yukarıdan görünümde fare tekerleği. Açı 0 ise eski hafif yukarı atış (≈ 4,6°).
+
+Yan etkiler ve düzeltmeler:
+
+- Sunucudaki mermi kafa ya da mermiyle temas sürerken itilince Unity yeni çarpma olayı üretmiyor; sürtünmesiz
+  mermi bu itmeyi koruduğu için istemci kopyası ayrışıyordu (uç sapma 58 m). Sunucu artık çarpma olayı olmadan
+  yatay hızı 1 m/sn'den fazla değişen mermi için düzeltme gönderiyor (sekme sayılmaz).
+- Geç gelen düzeltmede istemci mermiyi ileri sararken zemini delip düşürüyordu (150 ms'de uç sapma 95 m);
+  ileri sarmaya zemin sınırı eklendi.
+
+| Profil (4 oyuncu + 16 bot, tick 30) | Bant | Aynı anda mermi | Mermi sapması ort. / en çok | > 5 m |
+|---|---|---|---|---|
+| Önce, ağ koşulu yok | 90 kbps | ~50 | 0,44 / 10–19 m | ~6 |
+| Sonra, ağ koşulu yok | 98 kbps | ~76 | 0,51 / 5–11 m | 1 |
+| Sonra, 150 ms, 20 ms, %3 | 98 kbps | ~75 | 0,57–0,68 / 7–13 m | 58 |
+
+Açık kalan: mermiler daha uzun yaşadığı için bant ~98 kbps (YGD hedefi ortalama ≤ 64 kbps); 150 ms'de
+düzeltmelerin ~%15'i yeniden gönderim nedeniyle geç geliyor ve > 5 m sapmaların çoğu bunlardan.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

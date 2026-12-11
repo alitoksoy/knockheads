@@ -119,6 +119,7 @@ namespace Knockheads.Net
                 OwnerPrediction.Human = !HasArg("-autopilot");
                 var cam = Camera.main;
                 if (cam != null && cam.GetComponent<CameraFollow>() == null) cam.gameObject.AddComponent<CameraFollow>();
+                CameraFollow.SetMode(StringArg("-camera", "") == "chase" ? CameraFollow.Mode.Chase : CameraFollow.Mode.TopDown);
                 if (GetComponent<ClientHud>() == null) gameObject.AddComponent<ClientHud>().Nm = _nm;
             }
 

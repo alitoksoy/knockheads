@@ -16,9 +16,10 @@ namespace Knockheads.Game
 
         // Atış ve fizik (YGD FZK-FR-010…040)
         public const float ProjectileSpeed = 20f;
-        public const float ProjectileLift = 0.08f; // nişana eklenen hafif yukarı açı
+        public const float ProjectileLift = 0.08f; // açı verilmemiş atışa eklenen hafif yukarı açı
+        public const float MaxAimPitch = 45f;      // oyuncunun verebileceği en büyük yükselme açısı (derece)
         public const float ProjectileLifetime = 4f;
-        public const int MaxBounces = 3;
+        public const int MaxBounces = 3; // kafa/engel/duvar/mermi çarpması; zemin teması sayılmaz
         public const float FireCooldown = 0.5f;
         public const int BaseDamage = 20;
 

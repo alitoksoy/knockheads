@@ -1,0 +1,13 @@
+[InputSummary] applied=5853 starved=24 dropped=0 queue_avg=1.25
+[ClientSummary] connect_attempts=1 connect_s=0.49 rtt_ms=151 snap_loss=1.0% arrival_ms=33.6 arrival_jitter_ms=4.2 underrun=0.1% proj_corrections=5638 proj_err_avg_m=0.51 proj_err_max_m=5.64
+[ClientDiag] err_by_kind(n/avg/max) head=931/0.50/2.0 obstacle=2000/0.65/5.6 projectile=2520/0.39/3.1 drift=187/0.62/1.8 after_loss=0/0.00 big_errors(>5m)=1 late(>1 adım)=0/0ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1635 states=1630 ack_ms_avg=81 ack_ms_max=121 err_m_avg=0.028 err_m_p95=0.136 err_m_max=0.56 corrections=139 (8.5%) corr_m_avg=0.39 over_1m=0 kbps_up=9.7
+[ClientSummary] connect_attempts=1 connect_s=0.47 rtt_ms=166 snap_loss=1.0% arrival_ms=33.6 arrival_jitter_ms=4.0 underrun=0.1% proj_corrections=5643 proj_err_avg_m=0.51 proj_err_max_m=10.51
+[ClientDiag] err_by_kind(n/avg/max) head=931/0.50/2.3 obstacle=2002/0.65/5.4 projectile=2522/0.40/10.5 drift=188/0.61/1.8 after_loss=0/0.00 big_errors(>5m)=2 late(>1 adım)=0/0ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1483 states=1478 ack_ms_avg=80 ack_ms_max=104 err_m_avg=0.024 err_m_p95=0.097 err_m_max=0.53 corrections=67 (4.5%) corr_m_avg=0.48 over_1m=0 kbps_up=8.8
+[ClientSummary] connect_attempts=1 connect_s=0.49 rtt_ms=150 snap_loss=1.0% arrival_ms=33.6 arrival_jitter_ms=4.1 underrun=0.1% proj_corrections=5636 proj_err_avg_m=0.51 proj_err_max_m=4.93
+[ClientDiag] err_by_kind(n/avg/max) head=929/0.50/4.9 obstacle=2000/0.66/2.9 projectile=2520/0.39/4.6 drift=187/0.63/1.8 after_loss=0/0.00 big_errors(>5m)=0 late(>1 adım)=0/0ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1404 states=1400 ack_ms_avg=80 ack_ms_max=118 err_m_avg=0.023 err_m_p95=0.098 err_m_max=0.53 corrections=70 (5.0%) corr_m_avg=0.46 over_1m=0 kbps_up=8.4
+[ClientSummary] connect_attempts=1 connect_s=0.49 rtt_ms=149 snap_loss=1.0% arrival_ms=33.6 arrival_jitter_ms=4.2 underrun=0.1% proj_corrections=5640 proj_err_avg_m=0.51 proj_err_max_m=5.24
+[ClientDiag] err_by_kind(n/avg/max) head=931/0.50/1.9 obstacle=2000/0.66/5.2 projectile=2522/0.39/3.6 drift=187/0.63/1.8 after_loss=0/0.00 big_errors(>5m)=1 late(>1 adım)=0/0ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1331 states=1325 ack_ms_avg=80 ack_ms_max=154 err_m_avg=0.028 err_m_p95=0.122 err_m_max=0.71 corrections=77 (5.8%) corr_m_avg=0.52 over_1m=0 kbps_up=7.9

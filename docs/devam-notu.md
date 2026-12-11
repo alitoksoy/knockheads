@@ -12,6 +12,10 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Açık işler (öneri sırası)
 
+0. İlk oyun testi geri bildirimi uygulandı (takip kamerası, sürtünmesiz mermi, zemin sekme sayılmaz, açılı atış).
+   Kullanıcı yeniden oynayıp his hakkında geri bildirim verecek. Bant ~98 kbps'e çıktı (hedef 64): mermi olaylarını
+   ve sahibe giden durumu sıkıştırmak gerekecek.
+
 1. İnsanla kontrol hissi testi (kullanıcı `tools/oyna.sh` ile oynar): tick 20/30 kararı; dönmesiz/sürtünmesiz hareket modelinin onayı;
    gecikmeli ağda (`-latency 150 -jitter 20 -loss 3`) his. Geri bildirime göre: kendi mermisini hemen göstermek, kamera, efektler.
    Ayrıca sahibe giden durum mesajını sıkıştırmak (≈ -10 kbps) ve kendi atışında mermiyi hemen göstermek.

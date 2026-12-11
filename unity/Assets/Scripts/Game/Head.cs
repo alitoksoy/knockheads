@@ -36,6 +36,7 @@ namespace Knockheads.Game
         Rigidbody _rb;
         Vector2 _move;
         Vector3 _aim = Vector3.forward;
+        float _pitch;
         bool _fire, _heavy;
         float _nextFire, _protectedUntil;
 
@@ -71,8 +72,9 @@ namespace Knockheads.Game
         void ApplyTeamColor(byte _, byte team) =>
             GetComponent<Renderer>().material.color = GameConfig.TeamColors[team % GameConfig.TeamColors.Length];
 
-        public void SetInput(Vector2 move, Vector3 aim, bool fire, bool heavy)
+        public void SetInput(Vector2 move, Vector3 aim, bool fire, bool heavy, float pitchDeg = 0f)
         {
+            _pitch = Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch);
             _move = Vector2.ClampMagnitude(move, 1f);
             if (aim.sqrMagnitude > 0.0001f) _aim = aim.normalized;
             _fire = fire;
@@ -184,7 +186,7 @@ namespace Knockheads.Game
                 if (_inputQueue.Count == 0) _buffering = true;
             }
 
-            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Heavy);
+            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Heavy, _lastInput.AimPitch);
         }
 
         void FixedUpdate()
@@ -205,7 +207,10 @@ namespace Knockheads.Game
             var heavy = _heavy && HeavyLeftNet.Value > 0;
             if (heavy) HeavyLeftNet.Value--;
 
-            var dir = (_aim + Vector3.up * GameConfig.ProjectileLift).normalized;
+            // Açı verilmemişse hafif yukarı; verilmişse nişan yönü o açıyla yükseltilir
+            var dir = _pitch < 1f
+                ? (_aim + Vector3.up * GameConfig.ProjectileLift).normalized
+                : (_aim * Mathf.Cos(_pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(_pitch * Mathf.Deg2Rad)).normalized;
             var spawnPos = transform.position + dir * 1.05f; // kafa yarıçapı 0,5 + mermi yarıçapı 0,5
             var speed = GameConfig.ProjectileSpeed * (heavy ? GameConfig.HeavySpeedMultiplier : 1f);
             var velocity = dir * speed + _rb.linearVelocity; // FZK-FR-020: oyuncunun hızı eklenir

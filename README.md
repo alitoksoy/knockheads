@@ -19,8 +19,11 @@ Derleme (`PrototypeBuilder.BuildMac`) sonrası yerel sunucu ve grafik istemci bi
 tools/oyna.sh
 ```
 
-- 20 kafadan biri sana verilir, kalan 19'u bot. WASD / oklar hareket, fare nişan,
-  sol tık ateş, sağ tık ağır mermi (maçta 5), Esc çıkış.
+- 20 kafadan biri sana verilir, kalan 19'u bot. Sol tık ateş, sağ tık ağır mermi (maçta 5), Esc çıkış.
+- **V** iki kamera arasında geçer:
+  - Yukarıdan: WASD dünya eksenleri, fare nişan noktası, fare tekerleği atış açısı.
+  - Takip (kafanın arkasından/üstünden): fare yatayda döndürür, dikeyde atış açısı (0–45°), W ileri.
+- `-camera chase` ile takip kamerasıyla başlar.
 - Gecikmeli ağı denemek için: `tools/oyna.sh -latency 150 -jitter 20 -loss 3`
   (ağ simülatörü iki tarafa da uygulanır; yalnız geliştirme derlemesinde çalışır).
 - `-tick 20` ile 20 Hz ağ tick'i (sunucu ve istemci aynı değeri alır).

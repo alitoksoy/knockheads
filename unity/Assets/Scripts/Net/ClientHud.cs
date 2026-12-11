@@ -46,7 +46,17 @@ namespace Knockheads.Net
             GUI.color = GameConfig.TeamColors[team];
             GUI.Label(new Rect(16, 12, 400, 30), $"Takım {GameConfig.TeamNames[team]}", _big);
             GUI.color = Color.white;
-            GUI.Label(new Rect(16, 42, 400, 30), $"Can {own.Hp.Value}/{GameConfig.MaxHp}   Ağır mermi {own.HeavyLeft}   Vuruş {own.Kills.Value}", _big);
+            GUI.Label(new Rect(16, 42, 600, 30), $"Can {own.Hp.Value}/{GameConfig.MaxHp}   Ağır mermi {own.HeavyLeft}   Vuruş {own.Kills.Value}", _big);
+            var pitch = own.TryGetComponent<OwnerPrediction>(out var pred) ? pred.Pitch : 0f;
+            GUI.Label(new Rect(16, 72, 400, 30), $"Atış açısı {pitch:0}°", _small);
+            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            {
+                // nişangah: koyu gölgeli, açık zeminde de görünsün
+                GUI.color = Color.black;
+                GUI.Label(new Rect(w / 2f - 19, 360 - 23, 40, 40), "+", _center);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(w / 2f - 20, 360 - 24, 40, 40), "+", _center);
+            }
 
             if (!own.Alive.Value)
             {
@@ -61,7 +71,9 @@ namespace Knockheads.Net
             GUI.Label(new Rect(16, 680, w - 32, 24),
                 $"Gecikme {OwnerPrediction.LastAckMs:0} ms   Düzeltme %{OwnerPrediction.CorrectionPercent:0.0}   FPS {_fps:0}", _small);
             GUI.Label(new Rect(16, 656, w - 32, 24),
-                "WASD / oklar: hareket   Fare: nişan   Sol tık: ateş   Sağ tık: ağır mermi   Esc: çık", _small);
+                CameraFollow.Current == CameraFollow.Mode.Chase
+                    ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Sağ tık: ağır mermi   V: yukarıdan görünüm   Esc: çık"
+                    : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Sağ tık: ağır mermi   V: takip kamerası   Esc: çık", _small);
         }
 
         void Styles()

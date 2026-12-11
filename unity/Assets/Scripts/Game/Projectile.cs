@@ -38,10 +38,13 @@ namespace Knockheads.Game
         public static float CorrectionErrorMax { get; private set; }
 
         // tanı: hata, sunucudaki çarpma türüne (0 kafa, 1 engel/duvar, 2 mermi) ve önceki düzeltmenin kaybına göre
-        public const byte KindHead = 0, KindObstacle = 1, KindProjectile = 2;
-        static readonly int[] KindCount = new int[3];
-        static readonly double[] KindErrSum = new double[3];
-        static readonly float[] KindErrMax = new float[3];
+        public const byte KindHead = 0, KindObstacle = 1, KindProjectile = 2, KindDrift = 3;
+        static readonly int[] KindCount = new int[4];
+        static readonly double[] KindErrSum = new double[4];
+        static readonly float[] KindErrMax = new float[4];
+
+        /// <summary>Sunucu: çarpma olayı olmadan yatay hız bu kadar değişirse (itilme, kayan temas) düzeltme gönderilir.</summary>
+        const float DriftThreshold = 1f;
         static int _afterLossCount, _bigErrors, _bigLogged, _late;
         static double _lateSum;
         static double _afterLossErrSum;
@@ -51,7 +54,7 @@ namespace Knockheads.Game
         {
             string K(int k) => KindCount[k] == 0 ? "0" : $"{KindCount[k]}/{KindErrSum[k] / KindCount[k]:0.00}/{KindErrMax[k]:0.0}";
             var lossAvg = _afterLossCount > 0 ? _afterLossErrSum / _afterLossCount : 0;
-            return $"err_by_kind(n/avg/max) head={K(KindHead)} obstacle={K(KindObstacle)} projectile={K(KindProjectile)} " +
+            return $"err_by_kind(n/avg/max) head={K(KindHead)} obstacle={K(KindObstacle)} projectile={K(KindProjectile)} drift={K(KindDrift)} " +
                    $"after_loss={_afterLossCount}/{lossAvg:0.00} big_errors(>5m)={_bigErrors} " +
                    $"late(>1 adım)={_late}/{(_late > 0 ? _lateSum / _late * 1000 : 0):0}ms " +
                    $"client_contacts projectile={_clientProjectileContacts} obstacle={_clientObstacleContacts}";
@@ -75,6 +78,8 @@ namespace Knockheads.Game
         readonly List<(double t, Vector3 p, Vector3 v, byte kind, byte seq)> _pending = new();
         byte _lastSeq;          // istemci: son uygulanan düzeltmenin sıra numarası
         byte _sentSeq;          // sunucu: gönderilen düzeltme sayısı
+        Vector3 _lastVel;       // sunucu: önceki adımdaki hız (sürüklenme denetimi)
+        bool _hasLastVel, _eventThisStep;
         int _clientContactsSinceCorrection;
 
         void Awake()
@@ -130,7 +135,8 @@ namespace Knockheads.Game
         {
             if (_authoritative)
             {
-                if (Time.time >= _dieAt) End();
+                if (Time.time >= _dieAt) { End(); return; }
+                DriftCheck();
                 return;
             }
 
@@ -164,7 +170,7 @@ namespace Knockheads.Game
                 CorrectionErrorSum += error;
                 if (error > CorrectionErrorMax) CorrectionErrorMax = error;
 
-                var k = System.Math.Min((int)c.kind, 2);
+                var k = System.Math.Min((int)c.kind, 3);
                 KindCount[k]++;
                 KindErrSum[k] += error;
                 if (error > KindErrMax[k]) KindErrMax[k] = error;
@@ -192,8 +198,19 @@ namespace Knockheads.Game
         {
             var t = (float)dt;
             var g = Physics.gravity;
-            return (p + v * t + 0.5f * t * t * g, v + g * t);
+            var np = p + v * t + 0.5f * t * t * g;
+            var nv = v + g * t;
+            // İleri sararken zeminin altına inme (geç gelen düzeltmede mermi zemini delip düşüyordu)
+            if (t > 0f && np.y < Radius)
+            {
+                np.y = Radius + (Radius - np.y) * Bounciness;
+                if (nv.y < 0f) nv.y = -nv.y * Bounciness;
+            }
+            return (np, nv);
         }
+
+        const float Radius = 0.5f;      // zemin üst yüzeyi y = 0
+        const float Bounciness = 0.8f;  // Projectile.physicMaterial ile aynı
 
         void SetVisible(bool visible)
         {
@@ -217,14 +234,38 @@ namespace Knockheads.Game
                 head.TakeHit(_shooter, _heavy ? GameConfig.HeavyDamage : GameConfig.BaseDamage);
             }
 
+            // Zemin teması sekme sayılmaz (mermi zeminde kayar/zıplar); istemcide de aynı hesaplanır, düzeltme gitmez.
+            // Sekme sınırı yalnız kafa, engel, duvar ve mermi çarpmaları için.
+            if (collision.collider.TryGetComponent<GroundZone>(out _)) return;
+
             if (++_bounces > GameConfig.MaxBounces) End();
-            // Zemin sekmesi istemcide de aynı hesaplanır; düzeltme yalnız kafa/engel/duvar çarpmasında gider
-            else if (_shooter != null && !collision.collider.TryGetComponent<GroundZone>(out _))
+            else if (_shooter != null)
             {
+                _eventThisStep = true;
                 var kind = collision.collider.TryGetComponent<Head>(out _) ? KindHead
                     : collision.collider.TryGetComponent<Projectile>(out _) ? KindProjectile : KindObstacle;
                 _shooter.ProjectileBounceRpc(_id, _rb.position, _rb.linearVelocity, (float)NetClock.Now, kind, ++_sentSeq);
             }
+        }
+
+        /// <summary>
+        /// Sunucu: kafa ya da mermiyle temas sürerken itilme yeni çarpma olayı üretmez; sürtünmesiz mermi bu itmeyi
+        /// koruyacağı için istemci kopyası ayrışır. Önceki adımda olay gönderilmediyse ve yatay hız belirgin değiştiyse
+        /// düzeltme gönder (sekme sayılmaz). Zemin sürtünmesiz olduğundan zemin teması yatay hızı değiştirmez.
+        /// </summary>
+        void DriftCheck()
+        {
+            var v = _rb.linearVelocity;
+            if (_hasLastVel && !_eventThisStep && _shooter != null)
+            {
+                var dx = v.x - _lastVel.x;
+                var dz = v.z - _lastVel.z;
+                if (dx * dx + dz * dz > DriftThreshold * DriftThreshold)
+                    _shooter.ProjectileBounceRpc(_id, _rb.position, v, (float)NetClock.Now, KindDrift, ++_sentSeq);
+            }
+            _lastVel = v;
+            _hasLastVel = true;
+            _eventThisStep = false;
         }
 
         void End()

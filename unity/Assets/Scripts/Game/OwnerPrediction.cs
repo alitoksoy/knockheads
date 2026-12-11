@@ -39,6 +39,14 @@ namespace Knockheads.Game
         /// <summary>Kafanın baktığı yön (görsel için).</summary>
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
 
+        /// <summary>Takip kamerasında bakış açısı (derece, y ekseni çevresinde); fare yatay hareketiyle değişir.</summary>
+        public float Yaw { get; private set; }
+
+        public static float MouseSensitivity = 2.5f;
+
+        /// <summary>Atış yükselme açısı (derece): takip kamerasında fare dikey, yukarıdan görünümde fare tekerleği.</summary>
+        public float Pitch { get; private set; }
+
         public static float LastAckMs { get; private set; }
         public static float CorrectionPercent => _states > 0 ? 100f * _corrections / _states : 0f;
 
@@ -90,6 +98,20 @@ namespace Knockheads.Game
 
         void Update()
         {
+            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            {
+                // Fare her karede okunur (fizik adımında okunursa hareket kaybolur)
+                if (Human)
+                {
+                    Yaw += Input.GetAxis("Mouse X") * MouseSensitivity;
+                    Pitch = Mathf.Clamp(Pitch + Input.GetAxis("Mouse Y") * MouseSensitivity, 0f, GameConfig.MaxAimPitch);
+                }
+                else Yaw = Mathf.MoveTowardsAngle(Yaw, Quaternion.LookRotation(AimDirection).eulerAngles.y, 180f * Time.deltaTime);
+            }
+            else Yaw = Quaternion.LookRotation(AimDirection).eulerAngles.y; // moda geçince bakılan yönden başla
+            if (Human && CameraFollow.Current == CameraFollow.Mode.TopDown)
+                Pitch = Mathf.Clamp(Pitch + Input.mouseScrollDelta.y * 5f, 0f, GameConfig.MaxAimPitch);
+
             if (!_active) return;
             _visualOffset *= Mathf.Exp(-Time.deltaTime / SmoothTime);
             transform.position = _pos + _visualOffset;
@@ -193,6 +215,17 @@ namespace Knockheads.Game
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
 
+            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            {
+                // Takip: hareket kameraya göre (W ileri), nişan bakılan yön
+                var yaw = Quaternion.Euler(0f, Yaw, 0f);
+                var world = yaw * new Vector3(move.x, 0f, move.y);
+                move = new Vector2(world.x, world.z);
+                AimDirection = yaw * Vector3.forward;
+                var heavyC = Input.GetMouseButton(1);
+                return InputFrame.Create(move, AimDirection, Input.GetMouseButton(0) || heavyC, heavyC, Pitch);
+            }
+
             var cam = Camera.main;
             if (cam != null)
             {
@@ -208,7 +241,7 @@ namespace Knockheads.Game
 
             var heavy = Input.GetMouseButton(1);
             var fire = Input.GetMouseButton(0) || heavy;
-            return InputFrame.Create(move, AimDirection, fire, heavy);
+            return InputFrame.Create(move, AimDirection, fire, heavy, Pitch);
         }
 
         /// <summary>İnsan yerine: en yakın rakibe yaklaş, yakında yan yan dolaş, nişan al ve ateş et.</summary>

@@ -43,7 +43,13 @@ namespace Knockheads.EditorTools
                 bounceCombine = PhysicsMaterialCombine.Maximum, frictionCombine = PhysicsMaterialCombine.Minimum,
             }, "Head.physicMaterial");
 
-            var projectilePrefab = BuildProjectilePrefab(bouncy, projectileMat);
+            // Mermi: sürtünmesiz, dönmesiz, canlı sekme — zeminde hız kaybetmeden kayar (oyun testi geri bildirimi)
+            var projectilePhysics = Asset(new PhysicsMaterial("Projectile")
+            {
+                bounciness = 0.8f, dynamicFriction = 0f, staticFriction = 0f,
+                bounceCombine = PhysicsMaterialCombine.Maximum, frictionCombine = PhysicsMaterialCombine.Minimum,
+            }, "Projectile.physicMaterial");
+            var projectilePrefab = BuildProjectilePrefab(projectilePhysics, projectileMat);
             var headPrefab = BuildHeadPrefab(headPhysics, team0, projectilePrefab);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
@@ -110,7 +116,9 @@ namespace Knockheads.EditorTools
             var go = Sphere("Projectile", bouncy, mat);
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 0.5f;
-            rb.linearDamping = 0.05f;
+            rb.linearDamping = 0f;
+            rb.angularDamping = 0f;
+            rb.freezeRotation = true;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             go.AddComponent<Projectile>(); // ağ nesnesi değil; olaylarla senkronlanır
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{Root}/Projectile.prefab");

@@ -4,12 +4,14 @@ using UnityEngine;
 namespace Knockheads.Game
 {
     /// <summary>
-    /// Bir fizik adımlık oyuncu girdisi, ağ için sıkıştırılmış (6 bayt): hareket 2 × sbyte, nişan açısı ushort, bayraklar.
+    /// Bir fizik adımlık oyuncu girdisi, ağ için sıkıştırılmış (7 bayt): hareket 2 × sbyte, nişan açısı ushort,
+    /// atış yükselme açısı (derece, 0–<see cref="GameConfig.MaxAimPitch"/>), bayraklar.
     /// </summary>
     public struct InputFrame : INetworkSerializable
     {
         public sbyte MoveX, MoveY;
         public ushort AimAngle; // 0..65535 → 0..360°
+        public byte AimPitch;   // derece
         public byte Flags;      // 1 ateş, 2 ağır
 
         public Vector2 Move => new Vector2(MoveX, MoveY) / 127f;
@@ -25,7 +27,7 @@ namespace Knockheads.Game
             }
         }
 
-        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, bool heavy)
+        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, bool heavy, float pitchDeg = 0f)
         {
             move = Vector2.ClampMagnitude(move, 1f);
             var angle = Mathf.Atan2(aim.z, aim.x);
@@ -35,6 +37,7 @@ namespace Knockheads.Game
                 MoveX = (sbyte)Mathf.RoundToInt(move.x * 127f),
                 MoveY = (sbyte)Mathf.RoundToInt(move.y * 127f),
                 AimAngle = (ushort)(Mathf.RoundToInt(angle / (Mathf.PI * 2f) * 65536f) & 0xFFFF),
+                AimPitch = (byte)Mathf.RoundToInt(Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch)),
                 Flags = (byte)((fire ? 1 : 0) | (heavy ? 2 : 0)),
             };
         }
@@ -44,6 +47,7 @@ namespace Knockheads.Game
             serializer.SerializeValue(ref MoveX);
             serializer.SerializeValue(ref MoveY);
             serializer.SerializeValue(ref AimAngle);
+            serializer.SerializeValue(ref AimPitch);
             serializer.SerializeValue(ref Flags);
         }
     }
