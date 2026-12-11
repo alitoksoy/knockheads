@@ -69,6 +69,12 @@ namespace Knockheads.Net
             {
                 Application.targetFrameRate = physicsHz;
                 Head.InputBufferTarget = Mathf.Max(1, IntArg("-inputBuffer", 1));
+                for (var t = 0; t < AmmoConfig.Count; t++)
+                {
+                    var arg = StringArg($"-ammo{t}", null);
+                    if (arg != null && !AmmoConfig.TryOverride(t, arg)) Debug.LogError($"[Server] -ammo{t} geçersiz: {arg} (biçim: kapasite,aralıkMs,doldurmaMs)");
+                    Debug.Log($"[Server] mühimmat {AmmoConfig.Types[t]}");
+                }
                 transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
                 if (!_nm.StartServer()) { Debug.LogError("[Server] başlatılamadı"); Quit(1); return; }
                 ApplyNetworkConditions(transport, "Server");
@@ -211,6 +217,7 @@ namespace Knockheads.Net
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
                 Debug.Log(Head.InputSummary());
                 Debug.Log(HeadSync.BandwidthSummary());
+                Debug.Log($"[Ammo] atış={Head.ShotsFired} şarjörle_engellenen_istek={Head.ShotsBlocked}");
             }
             if (_clientSync != null)
             {

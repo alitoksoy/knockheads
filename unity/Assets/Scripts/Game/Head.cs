@@ -20,6 +20,8 @@ namespace Knockheads.Game
         public readonly NetworkVariable<byte> Slot = new(); // HeadSync paketindeki kısa kimlik
         public readonly NetworkVariable<byte> HeavyLeftNet = new(GameConfig.HeavyPerMatch);
         public readonly NetworkVariable<ushort> Kills = new();
+        /// <summary>Şarjör durumu; yalnız sahibi okur (MHM-FR-060 göstergesi), botlarınki hiçbir istemciye gitmez.</summary>
+        public readonly NetworkVariable<MagazineState> Magazine = new(default, NetworkVariableReadPermission.Owner);
 
         static readonly System.Collections.Generic.List<Head> Spawned = new();
         public static System.Collections.Generic.IReadOnlyList<Head> All => Spawned;
@@ -38,7 +40,15 @@ namespace Knockheads.Game
         Vector3 _aim = Vector3.forward;
         float _pitch;
         bool _fire, _heavy;
-        float _nextFire, _protectedUntil;
+        float _protectedUntil;
+
+        // sunucu: mühimmat türü başına şarjör (MHM-FR-050…060)
+        readonly int[] _rounds = new int[AmmoConfig.Count];
+        readonly double[] _nextShotAt = new double[AmmoConfig.Count];
+        readonly double[] _reloadEnd = new double[AmmoConfig.Count];
+        static int _shotsBlockedByMagazine;
+        public static int ShotsFired { get; private set; }
+        public static int ShotsBlocked => _shotsBlockedByMagazine;
 
         public MatchManager Match { get; set; }
         public Vector3 Velocity => _rb.linearVelocity;
@@ -52,6 +62,7 @@ namespace Knockheads.Game
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer) FillMagazines();
             // İstemcide fizik yok: konum HeadSync'ten gelir (TAK-003 optimizasyon 2)
             if (!IsServer)
             {
@@ -192,13 +203,73 @@ namespace Knockheads.Game
             var delta = Movement.VelocityChange(_rb.linearVelocity, _move, Movement.GroundFactor(transform.position), Time.fixedDeltaTime);
             if (delta != Vector3.zero) _rb.AddForce(delta, ForceMode.VelocityChange);
 
-            if (_fire && Time.time >= _nextFire) Fire();
+            UpdateMagazines();
+            if (_fire) TryFire();
         }
 
-        void Fire()
+        void FillMagazines()
         {
-            _nextFire = Time.time + GameConfig.FireCooldown;
-            var heavy = _heavy && HeavyLeftNet.Value > 0;
+            for (var t = 0; t < AmmoConfig.Count; t++)
+            {
+                _rounds[t] = AmmoConfig.Types[t].MagazineSize;
+                _nextShotAt[t] = 0;
+                _reloadEnd[t] = 0;
+            }
+            PublishMagazine();
+        }
+
+        /// <summary>Sunucu: doldurması biten şarjörü doldur.</summary>
+        void UpdateMagazines()
+        {
+            var changed = false;
+            for (var t = 0; t < AmmoConfig.Count; t++)
+            {
+                if (_reloadEnd[t] <= 0 || NetClock.Now < _reloadEnd[t]) continue;
+                _rounds[t] = AmmoConfig.Types[t].MagazineSize;
+                _reloadEnd[t] = 0;
+                changed = true;
+            }
+            if (changed) PublishMagazine();
+        }
+
+        /// <summary>Sunucu: kafa bir oyuncuya verildiğinde şarjör durumunu ona gönder.</summary>
+        public void OnAssignedToPlayer() => PublishMagazine();
+
+        void PublishMagazine()
+        {
+            if (IsOwnedByServer) return; // bot: kimse göstermiyor, ağ trafiği olmasın
+            var b = AmmoConfig.Types[AmmoConfig.Basic];
+            var h = AmmoConfig.Types[AmmoConfig.Heavy];
+            Magazine.Value = new MagazineState
+            {
+                Rounds0 = (byte)_rounds[0], Capacity0 = (byte)b.MagazineSize,
+                ReloadEnd0 = (float)_reloadEnd[0], ReloadDuration0 = b.ReloadMs / 1000f,
+                Rounds1 = (byte)_rounds[1], Capacity1 = (byte)h.MagazineSize,
+                ReloadEnd1 = (float)_reloadEnd[1], ReloadDuration1 = h.ReloadMs / 1000f,
+            };
+        }
+
+        /// <summary>
+        /// Sunucu: atış isteğini şarjör kurallarıyla değerlendirir. Ağır istenip maç hakkı bittiyse temel atılır;
+        /// ağır doldurulurken atış yapılmaz (sağ tık ağır demektir).
+        /// </summary>
+        void TryFire()
+        {
+            var type = _heavy && HeavyLeftNet.Value > 0 ? AmmoConfig.Heavy : AmmoConfig.Basic;
+            var now = NetClock.Now;
+            if (_rounds[type] <= 0 || now < _nextShotAt[type]) { _shotsBlockedByMagazine++; return; }
+
+            var cfg = AmmoConfig.Types[type];
+            _rounds[type]--;
+            _nextShotAt[type] = now + cfg.ShotIntervalMs / 1000.0;
+            if (_rounds[type] == 0) _reloadEnd[type] = now + cfg.ReloadMs / 1000.0;
+            PublishMagazine();
+            ShotsFired++;
+            Fire(type == AmmoConfig.Heavy);
+        }
+
+        void Fire(bool heavy)
+        {
             if (heavy) HeavyLeftNet.Value--;
 
             // Açı verilmemişse hafif yukarı; verilmişse nişan yönü o açıyla yükseltilir
@@ -244,6 +315,7 @@ namespace Knockheads.Game
 
         public void Respawn(Vector3 position)
         {
+            FillMagazines(); // yeniden doğan kafa dolu şarjörle başlar
             MoveTo(position);
             _rb.isKinematic = false;
             _rb.linearVelocity = Vector3.zero;

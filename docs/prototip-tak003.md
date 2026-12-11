@@ -321,6 +321,20 @@ Kodlama hassasiyeti ölçülebilir bir kayıp getirmedi. 150 ms / %3'te bir iste
 olayın iki kopyasının birden kaybolduğu durum (≈ %0,1); önceki koşuda da 19 m görülmüştü. İzlenecek; gerekirse
 sekme olaylarına üçüncü kopya ya da onay tabanlı yeniden gönderim (girdi paketine ack eklenerek).
 
+## Şarjör (YGD MHM-FR-050…070, 11.12.2026)
+
+Mühimmat türü başına şarjör kapasitesi, ardışık atışlar arası en kısa süre ve doldurma süresi (`AmmoConfig`;
+ilk değerler AK-015 önerisi: temel 6 / 250 ms / 1,5 sn, ağır 1 / – / 2 sn). Kurallar sunucuda uygulanır; şarjör
+boşalınca doldurma kendiliğinden başlar, yeniden doğan kafa dolu şarjörle başlar. Ağır istenip maç hakkı
+bittiyse temel atılır; ağır doldurulurken atış yapılmaz. Şarjör durumu yalnız sahibine, yalnız değişince
+gider (sahip okumalı ağ değişkeni; botlarınki hiç gitmez). Göstergede dolu/boş kutucuklar ve doldurma çubuğu.
+Değerler sunucuya `-ammo0` / `-ammo1` ile verilebilir; ileride Nakama'dan sürümlü okunacak.
+
+Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
+kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
+aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her
+adımda istek sayılır). Mermi sapması değişmedi (ort. 0,51 m).
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

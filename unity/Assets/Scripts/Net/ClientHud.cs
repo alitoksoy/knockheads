@@ -49,6 +49,7 @@ namespace Knockheads.Net
             GUI.Label(new Rect(16, 42, 600, 30), $"Can {own.Hp.Value}/{GameConfig.MaxHp}   Ağır mermi {own.HeavyLeft}   Vuruş {own.Kills.Value}", _big);
             var pitch = own.TryGetComponent<OwnerPrediction>(out var pred) ? pred.Pitch : 0f;
             GUI.Label(new Rect(16, 72, 400, 30), $"Atış açısı {pitch:0}°", _small);
+            DrawMagazines(own, w);
             if (CameraFollow.Current == CameraFollow.Mode.Chase)
             {
                 // nişangah: koyu gölgeli, açık zeminde de görünsün
@@ -74,6 +75,57 @@ namespace Knockheads.Net
                 CameraFollow.Current == CameraFollow.Mode.Chase
                     ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Sağ tık: ağır mermi   V: yukarıdan görünüm   Esc: çık"
                     : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Sağ tık: ağır mermi   V: takip kamerası   Esc: çık", _small);
+        }
+
+        /// <summary>Şarjör göstergesi (MHM-FR-060): dolu/boş kutucuklar, doldurulurken ilerleme çubuğu.</summary>
+        void DrawMagazines(Head own, float w)
+        {
+            var mag = own.Magazine.Value;
+            var x = w - 310f;
+            var y = 572f;
+            Fill(new Rect(x - 10, y - 22, 310, 90), new Color(0f, 0f, 0f, 0.55f)); // okunurluk için koyu panel
+            y += 2f;
+            for (var t = 0; t < AmmoConfig.Count; t++, y += 34f)
+            {
+                var cap = mag.Capacity(t);
+                if (cap == 0) continue;
+                var label = AmmoConfig.Types[t].Name + (t == AmmoConfig.Heavy ? $" ({own.HeavyLeft} hak)" : "");
+                var usable = t != AmmoConfig.Heavy || own.HeavyLeft > 0;
+                GUI.color = usable ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+                GUI.Label(new Rect(x, y, 120, 24), label, _small);
+
+                var reloadEnd = mag.ReloadEnd(t);
+                var barX = x + 120f;
+                if (reloadEnd > 0f && usable)
+                {
+                    var duration = Mathf.Max(0.01f, mag.ReloadDuration(t));
+                    var left = Mathf.Max(0f, reloadEnd - (float)NetClock.Now);
+                    var progress = 1f - Mathf.Clamp01(left / duration);
+                    Fill(new Rect(barX, y + 5, 160, 14), new Color(0f, 0f, 0f, 0.5f));
+                    Fill(new Rect(barX, y + 5, 160 * progress, 14), new Color(1f, 0.8f, 0.2f, 0.9f));
+                    GUI.color = Color.white;
+                    GUI.Label(new Rect(barX, y - 16, 160, 20), $"dolduruluyor {left:0.0} sn", _small);
+                }
+                else
+                {
+                    var size = Mathf.Min(18f, 160f / cap - 4f);
+                    for (var i = 0; i < cap; i++)
+                    {
+                        var filled = i < mag.Rounds(t);
+                        Fill(new Rect(barX + i * (size + 4), y + 3, size, 18),
+                            filled ? new Color(1f, 1f, 1f, usable ? 0.95f : 0.4f) : new Color(1f, 1f, 1f, 0.15f));
+                    }
+                }
+                GUI.color = Color.white;
+            }
+        }
+
+        static void Fill(Rect r, Color c)
+        {
+            var old = GUI.color;
+            GUI.color = c;
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = old;
         }
 
         void Styles()

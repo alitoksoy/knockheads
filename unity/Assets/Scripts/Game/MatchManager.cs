@@ -65,6 +65,7 @@ namespace Knockheads.Game
             if (pick == null) return;
 
             pick.NetworkObject.ChangeOwnership(clientId);
+            pick.OnAssignedToPlayer();
             Debug.Log($"[Server] istemci {clientId} -> kafa {pick.Slot.Value} (takım {pick.Team.Value})");
         }
 

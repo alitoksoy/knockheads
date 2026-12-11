@@ -20,7 +20,6 @@ namespace Knockheads.Game
         public const float MaxAimPitch = 45f;      // oyuncunun verebileceği en büyük yükselme açısı (derece)
         public const float ProjectileLifetime = 4f;
         public const int MaxBounces = 3; // kafa/engel/duvar/mermi çarpması; zemin teması sayılmaz
-        public const float FireCooldown = 0.5f;
         public const int BaseDamage = 20;
 
         // Ağır mühimmat (YGD MHM-FR-020…040)

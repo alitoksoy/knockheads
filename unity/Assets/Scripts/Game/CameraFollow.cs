@@ -26,6 +26,7 @@ namespace Knockheads.Game
 
         public static void SetMode(Mode mode)
         {
+            if (mode != Current) Debug.Log($"[Client] kamera: {mode}");
             Current = mode;
             // Takip modunda fare imleci kilitlenir: fare yatay hareketi kafayı döndürür
             Cursor.lockState = mode == Mode.Chase ? CursorLockMode.Locked : CursorLockMode.None;
@@ -34,6 +35,7 @@ namespace Knockheads.Game
 
         void Update()
         {
+            if (Input.GetKeyDown(KeyCode.V)) Debug.Log("[Client] V tuşu");
             if (Input.GetKeyDown(KeyCode.V)) SetMode(Current == Mode.TopDown ? Mode.Chase : Mode.TopDown);
         }
 
