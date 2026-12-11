@@ -1,0 +1,4 @@
+[ClientSummary] rtt_ms=233 snap_loss=3.7% arrival_ms=51.8 arrival_jitter_ms=19.9 underrun=0.4% proj_corrections=2983 proj_err_avg_m=1.01 proj_err_max_m=50.13
+[ClientSummary] rtt_ms=232 snap_loss=2.9% arrival_ms=51.3 arrival_jitter_ms=19.3 underrun=0.2% proj_corrections=2894 proj_err_avg_m=1.01 proj_err_max_m=30.28
+[ClientSummary] rtt_ms=233 snap_loss=2.6% arrival_ms=51.3 arrival_jitter_ms=19.0 underrun=0.4% proj_corrections=3089 proj_err_avg_m=1.00 proj_err_max_m=33.05
+[ClientSummary] rtt_ms=233 snap_loss=3.1% arrival_ms=51.5 arrival_jitter_ms=19.5 underrun=0.3% proj_corrections=2849 proj_err_avg_m=1.05 proj_err_max_m=37.04

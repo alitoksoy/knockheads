@@ -1,0 +1,207 @@
+# TAK-003 performans prototipi: NGO ile 20 oyunculu maç
+
+**Tarih:** 10.12.2026 (gecikmeli ağ testi 11.12.2026)  
+**İlgili:** YTD TAK-003, ADR-002 (NGO + sunucu otoritesi), ADR-008 (30 Hz tick); YGD AK-004
+
+## Amaç
+
+NGO'nun (Netcode for GameObjects) 2 × 10 oyunculu bir maçı tek sunucu sürecinde
+kaldırıp kaldıramayacağını ve istemci başına ne kadar bant genişliği harcadığını
+erken ölçmek.
+
+## Kurulum
+
+| Öğe | Değer |
+|---|---|
+| Unity / NGO / Transport | 6000.6.12f1 / 2.14.0 / 6.6.0 |
+| Sunucu | Mac oyuncusu, `-batchmode -nographics -server`, fizik 30 Hz |
+| Makine | Intel i9-9880H (8 çekirdek / 16 iş parçacığı), 16 GB, macOS; sunucu ve istemciler aynı makinede |
+| Ağ | Yerel döngü (127.0.0.1); gecikme ve paket kaybı yok |
+| Sahne | 60 × 60 m arena, 4 zemin bölgesi, 14 engel, 2 rampa, dış duvarlar |
+| Oyuncular | 20 bot (sunucuda): en yakın rakibe yaklaşır, yan yan dolaşır, öngörülü nişanla ateş eder |
+| Mermiler | Kafa boyunda küre, en çok 3 sekme, 4 sn ömür; koşu 1–3'te NetworkObject, 4–5'te olay |
+| Senkron | Koşu 1–5: NetworkTransform (yalnız konum, yarım hassasiyet) + NetworkRigidbody; koşu 6–9: HeadSync paketi |
+| İstemciler | Gözlemci (girdi göndermez); tüm nesneleri alır |
+| Süre | 75 sn; ilk 10 sn özet dışı |
+
+Bant genişliği, NGO'nun transport'a verdiği yük baytlarıdır (`MeteredTransport`).
+UDP/UTP başlıkları ve yeniden gönderimler dahil değil; gerçek hat kullanımı birkaç
+yüzde daha yüksek olur.
+
+## Sonuçlar
+
+| Koşu | Tick | İstemci | Sunucu CPU (tek çekirdek) | Kare süresi ort. / en çok | İstemci başına bant ort. / en çok | Eş zamanlı mermi (en çok) | Eleme |
+|---|---|---|---|---|---|---|---|
+| 1 | 30 Hz | 4 | %9,1 / %10,3 | 33,6 / 120 ms | 219 / 262 kbps | 51 | 54 |
+| 2 | 20 Hz | 4 | %9,2 / %10,0 | 33,6 / 37 ms | 156 / 180 kbps | 47 | 58 |
+| 3 | 30 Hz | 10 | %10,8 / %12,7 | 33,6 / 115 ms | 214 / 253 kbps | 39 | 58 |
+| 4 (olay mermi) | 30 Hz | 4 | %8,4 / %9,5 | 33,5 / 36 ms | **116 / 137 kbps** | 51 | 49 |
+| 5 (olay mermi) | 20 Hz | 4 | %8,2 / %13,2 | 33,9 / 166 ms | **95 / 111 kbps** | 47 | 52 |
+| 6 (+ kafa paketi) | 30 Hz | 4 | %7,3 / %8,2 | 33,6 / 71 ms | 85 / 95 kbps | 43 | 52 |
+| 7 (+ kafa paketi) | 20 Hz | 4 | %8,3 / %9,6 | 33,5 / 102 ms | 76 / 87 kbps | 41 | 54 |
+| 8 (+ zemin sekmesi atlanır) | 30 Hz | 4 | %7,4 / %8,0 | 33,5 / 35 ms | **76 / 90 kbps** | 50 | 53 |
+| 9 (+ zemin sekmesi atlanır) | 20 Hz | 4 | %7,8 / %8,4 | 33,6 / 94 ms | **66 / 84 kbps** | 43 | 49 |
+
+Koşu 1–3: her mermi ayrı NetworkObject. Koşu 4–5: mermi olay olarak gönderiliyor. Koşu 6–7: kafalar
+NetworkTransform yerine tek paketle. Koşu 8–9: ayrıca zemin sekmesi düzeltmesi gönderilmiyor (aşağıda).
+Ham veriler: `olcumler/` (5 sn aralıklı CSV).
+
+## Optimizasyon 1: mermiler olay olarak (koşu 4–5)
+
+Mermi artık ağ nesnesi değil. Sunucu mermiyi kendisi simüle eder ve atıcının `Head`
+nesnesi üzerinden üç olay yollar:
+
+| Olay | İçerik | Teslim |
+|---|---|---|
+| `FireEventRpc` | kimlik, başlangıç konumu, hız, ağır mı | güvenilir |
+| `ProjectileBounceRpc` | kimlik, sekme anındaki konum ve hız | güvenilmez (kaybolursa sonraki düzeltir) |
+| `ProjectileEndRpc` | kimlik | güvenilir |
+
+İstemci mermiyi yerelde simüle eder ve her sekmede sunucu durumuna eşitler. Hasar,
+sekme sayısı ve ömür yalnız sunucuda hesaplanır. İstemci logları, istemcideki mermi
+sayısının sunucudakiyle aynı aralıkta (27–56) olduğunu gösteriyor.
+
+## Optimizasyon 2: kafalar tek paketle (koşu 6–9)
+
+Kafalardan NetworkTransform ve NetworkRigidbody kaldırıldı. Sunucu her tick'te tek
+bir güvenilmez mesaj yollar (`HeadSync`, NGO adlı mesajı `kh.heads`):
+
+- Başlık: tick (2 bayt) + adet (1 bayt).
+- Kafa başına 7 bayt: slot (1) + x, y, z santimetre cinsinden `short` (3 × 2).
+- Son gönderilenden beri hareket etmeyen kafa atlanır; her 10 tick'te bir tüm kafalar
+  gider (paket kaybına karşı anahtar kare).
+- 20 kafada paket ≈ 95–145 bayt; 30 Hz'de ≈ 26–35 kbps.
+
+İstemcide kafa fiziği kapalı (kinematik). Konumlar alış zamanıyla tamponlanır ve
+100 ms geriden doğrusal ara değerle gösterilir. 5 m'den büyük sıçrama (ölüm, doğma)
+ara değersiz atlanır.
+
+Koşu 8–9'da mermi sekme düzeltmesi yalnız kafa, engel ve duvar çarpmalarında
+gönderilir; zemin sekmesi istemcide de aynı hesaplandığı için atlanır.
+
+## Gecikmeli ağ testi (11.12.2026)
+
+Unity Transport'un paket katmanı simülatörü kullanıldı (yalnız geliştirme derlemesinde
+var; prototip artık geliştirme derlemesiyle üretiliyor). Her iki uç kendi gönderdiği
+paketlere RTT/2 gecikme, verilen titreşim ve kaybı uygular; güvenilir teslimat bunun
+üstünde çalışmaya devam eder. Argümanlar: `-latency RTT_ms -jitter ms -loss yüzde`
+(sunucuya ve istemcilere aynı değerler).
+
+İstemci ölçümleri (koşu sonunda `[ClientSummary]` satırı):
+
+- **Kafa paketi kaybı:** paketteki tick numarasındaki boşluklardan.
+- **Varış titreşimi:** ardışık kafa paketleri arasındaki sürenin standart sapması.
+- **Tampon boşalması:** yakın zamanda hareket eden bir kafa için gösterim zamanının
+  en yeni noktayı geçtiği kare oranı (kafa takılması).
+- **Mermi düzeltme hatası:** sekme düzeltmesi geldiğinde yerel mermi kopyasının
+  sunucunun bildirdiği konuma uzaklığı.
+
+| Profil | Tick | RTT (sunucu ölçümü) | Bant (ort./en çok) | Kafa paketi kaybı | Varış titreşimi | Tampon boşalması | Mermi hatası ort. / en çok |
+|---|---|---|---|---|---|---|---|
+| Ağ koşulu yok | 30 Hz | ~17 ms | 76 / 90 kbps | %0,8 | 4 ms | %0,2 | 0,43 / 20–34 m |
+| 80 ms, 10 ms, %1 | 30 Hz | ~152 ms | 75 / 84 kbps | %2,3–2,9 | 6 ms | %0,2 | 0,74–0,87 / 38–44 m |
+| 150 ms, 20 ms, %3 | 30 Hz | ~220 ms | 75–78 / 86 kbps | %4,8–5,2 | 8 ms | %0,2 | 0,89–1,03 / 45–59 m |
+| 150 ms, 20 ms, %3 | 20 Hz | ~219 ms | 64 / 79 kbps | %2,6–3,7 | 19 ms | %0,2–0,6 | 0,96–1,29 / 39–58 m |
+
+Notlar:
+
+- Ölçülen RTT, ayarlanandan yüksek: Unity Transport onay paketlerini kare sınırında
+  gönderiyor ve sunucu 30 kare/sn'de dönüyor. İstemcinin kendi bildirdiği RTT değerleri
+  tutarsız çıktı (150–530 ms); sunucu tarafı esas alındı.
+- Ağ koşulu yokken görülen %0,8 kafa paketi "kaybı" gerçek kayıp değil: sunucu, hiçbir
+  kafanın hareket etmediği tick'lerde paket göndermiyor.
+- 20 Hz'deki 19 ms varış titreşimi ağdan değil sunucudan: 30 kare/sn'lik döngüde 20 Hz
+  tick'ler 33 ve 66 ms aralıklarla düşüyor. Sunucu kare hızı tick hızının katı olmalı.
+- Mermi hatası satırları istemci mermisinin kafalarla çarpışması kapalıyken. Açıkken
+  ağ koşulu yokken ortalama 0,53 m'ydi (0,43'e indi); 150 ms profilinde fark yok.
+- **Bağlantı riski:** %3 kayıplı 20 Hz koşusunda 4 istemciden biri hiç bağlanamadı;
+  zaman aşımı ya da kopma logu yok. Aynı profil tekrarlandığında dördü de bağlandı
+  (kayıplı ağdaki 12 bağlantı denemesinde 1 hata).
+
+**Gecikmeli ağ değerlendirmesi:**
+
+1. **Kafa hareketi sağlam.** 100 ms ara değer gecikmesi 150 ms RTT, 20 ms titreşim ve
+   %3 kayıpta bile yeterli; takılma oranı ≤ %0,6.
+2. **Bant genişliği ağ koşulundan etkilenmiyor** (yeniden gönderimlerle birlikte
+   75–78 kbps, 30 Hz).
+3. **Mermi görüntüsü gecikme telafisi istiyor.** Sekme düzeltmesi geldiğinde yerel
+   kopya ortalama ~1 m sapmış oluyor; bu, görünür bir zıplama demek. 40–60 m'lik uç
+   değerler, düzeltme kaybolduğunda ya da yörünge tamamen ayrıştığında oluşuyor.
+4. **Bağlantı kurulumunda takılma riski var;** istemcide bağlantı zaman aşımı ve
+   yeniden deneme mantığı gerekiyor.
+
+## Değerlendirme
+
+1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin
+   %7–11'ini kullanıyor; kare süresi 30 Hz hedefinde (33,3 ms) sabit. Tepe değerler
+   tek seferlik (maç başı, makinedeki diğer süreçler). Bellek ölçülmedi.
+2. **İstemci sayısı istemci başına bandı değiştirmiyor** (219 → 214 kbps). Toplam
+   sunucu çıkışı istemci sayısıyla doğrusal artar.
+3. **Üç optimizasyonla bant üçte bire indi:**
+
+   | | 30 Hz | 20 Hz |
+   |---|---|---|
+   | Başlangıç (NetworkObject mermi + NetworkTransform) | 219 kbps | 156 kbps |
+   | Mermi olay olarak | 116 | 95 |
+   | + kafa paketi | 85 | 76 |
+   | + zemin sekmesi atlanır | **76** | **66** |
+
+   20 Hz'de 10 dakikalık maç istemci başına ≈ 5 MB (başlangıçta 16 MB).
+4. **Kalan ≈ 65–75 kbps'nin dağılımı (tahmin):** kafa paketi ≈ 17–26 kbps; atış
+   olayları (≈ 40 atış/sn) ve kalan sekme düzeltmeleri; Hp/Alive NetworkVariable
+   güncellemeleri; NGO mesaj başlıkları ve zaman senkronu. Mesaj türüne göre ayrıştırma
+   ölçülmedi.
+
+**Sonuç:** NGO, özel kafa paketi ve olay tabanlı mermiyle 20 oyunculu maç için hem
+sunucu yükü hem bant açısından uygun. Önerilen hedefe (ortalama ≤ 64 kbps, tepe
+≤ 128 kbps) 20 Hz'de neredeyse ulaşıldı. Gecikmeli ağda kafa hareketi sağlam; mermi
+görüntüsü için gecikme telafisi ve bağlantı kurulumu için yeniden deneme gerekiyor.
+AK-004'ün kapanması için bu ikisi ve girdi gönderen istemciyle kontrol hissi testi kaldı.
+
+## Öneriler (sıradaki tur)
+
+1. **Mermi gecikme telafisi:** atış olayına sunucu tick'i eklenir; istemci mermiyi
+   geçen süre kadar ileri sarar. Sekme düzeltmesi anında atlamak yerine ~100 ms'de
+   yumuşatılır. Kaybolan düzeltmeye karşı her sekme olayı bir sonrakinde tekrarlanabilir.
+2. **Bağlantı dayanıklılığı:** istemcide bağlantı zaman aşımı (ör. 10 sn) ve yeniden
+   deneme; takılmanın nedeni (el sıkışma mesajı kaybı) ayrıca incelenmeli.
+3. **Sunucu kare hızı = tick hızının katı** (20 Hz tick için 60 ya da 20 kare/sn).
+4. **Girdi gönderen istemci:** istemci tahmini ve uzlaştırma (TAK-004); kontrol
+   hissine göre tick 20 / 30 kararı (ADR-008).
+5. **Kafa paketinde sunucu zamanı:** ara değer şu an alış zamanını kullanıyor; test
+   edilen koşullarda yeterli çıktı, gerçek mobil ağda yeniden bakılmalı.
+6. **Mesaj türüne göre bant ölçümü** ve atış olayındaki vektörlerin sıkıştırılması.
+7. **Gerçek ortam:** Linux Dedicated Server derlemesi, OVH'de küçük bir düğümde
+   (TAK-002), istemciler gerçek mobil ağda.
+8. **Hedef koymak:** YGD'ye istemci başına bant hedefi eklenmesini öneriyorum
+   (öneri: ortalama ≤ 64 kbps, tepe ≤ 128 kbps).
+
+## Bilinen sınırlar
+
+- İstemciler girdi göndermiyor; istemci tahmini ve uzlaştırma (TAK-004 kararı) bu
+  prototipte yok.
+- Sunucu macOS'ta; üretimde Linux olacak.
+- Ağ koşulu yazılımla benzetildi (aynı makinede); gerçek mobil ağda (hücresel, Wi-Fi geçişi) test edilmedi.
+- Geliştirme derlemesi, sürüm derlemesinden biraz daha yavaş; CPU değerleri benzer çıktı.
+- Bot zekâsı basit; zorluk seviyeleri yok.
+
+## Yeniden çalıştırma
+
+```bash
+# Sahne, prefab ve Mac derlemesi (Intel x64)
+/Applications/Unity/Hub/Editor/6000.6.12f1/Unity.app/Contents/MacOS/Unity -batchmode -nographics -quit \
+  -projectPath unity -executeMethod Knockheads.EditorTools.PrototypeBuilder.BuildAll -logFile -
+```
+
+```bash
+# Sunucu (ayrı terminalde)
+unity/Builds/Mac/Knockheads.app/Contents/MacOS/Knockheads -batchmode -nographics -server -tick 30 -duration 75 -metrics olcum.csv -logFile sunucu.log
+```
+
+```bash
+# İstemci (her biri için); tick sunucuyla aynı olmalı, yoksa NGO bağlantıyı reddeder
+unity/Builds/Mac/Knockheads.app/Contents/MacOS/Knockheads -batchmode -nographics -client -tick 30 -duration 65 -logFile istemci1.log
+```
+
+Gecikmeli ağ için sunucuya ve istemcilere aynı `-latency 150 -jitter 20 -loss 3` argümanlarını ekleyin
+(yalnız geliştirme derlemesinde çalışır). Görsel izlemek için istemciyi `-batchmode -nographics` olmadan başlatın.

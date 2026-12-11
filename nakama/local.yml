@@ -1,0 +1,12 @@
+# Yalnız yerel geliştirme içindir. Anahtarlar Nakama'nın varsayılanlarıdır;
+# staging ve üretimde ortam sırlarıyla değiştirilmelidir (YTD bölüm 6).
+name: knockheads-local
+logger:
+  level: DEBUG
+session:
+  token_expiry_sec: 7200
+  refresh_token_expiry_sec: 604800
+runtime:
+  path: /nakama/data/modules
+console:
+  username: admin

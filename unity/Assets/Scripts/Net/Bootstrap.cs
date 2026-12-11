@@ -1,0 +1,154 @@
+using System;
+using System.Collections;
+using Knockheads.Game;
+using Knockheads.Metrics;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using Unity.Networking.Transport;
+using UnityEngine;
+
+namespace Knockheads.Net
+{
+    /// <summary>
+    /// Komut satırından sunucu veya gözlemci istemci başlatır (YTD ADR-002, ADR-008; TAK-003 prototipi).
+    /// Sunucu:   -server [-port 7777] [-tick 30] [-physicsHz 30] [-duration 120] [-metrics yol.csv]
+    /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-duration 120]
+    /// Ağ koşulu (ikisinde de, geliştirme derlemesi gerekir): [-latency RTT_ms] [-jitter ms] [-loss yüzde]
+    /// Argüman yoksa hiçbir şey başlatmaz (editörde elle test için).
+    /// </summary>
+    [RequireComponent(typeof(NetworkManager), typeof(MeteredTransport))]
+    public sealed class Bootstrap : MonoBehaviour
+    {
+        [SerializeField] GameObject[] networkPrefabs;
+        [SerializeField] MatchManager match;
+
+        NetworkManager _nm;
+        ServerMetrics _metrics;
+        HeadSync _clientSync;
+
+        void Start()
+        {
+            _nm = GetComponent<NetworkManager>();
+            var transport = GetComponent<MeteredTransport>();
+            foreach (var prefab in networkPrefabs) _nm.AddNetworkPrefab(prefab);
+
+            var isServer = HasArg("-server");
+            var isClient = HasArg("-client");
+            if (!isServer && !isClient) return;
+
+            var port = (ushort)IntArg("-port", 7777);
+            var tick = IntArg("-tick", 30);
+            var physicsHz = IntArg("-physicsHz", 30);
+            var duration = IntArg("-duration", 120);
+
+            Application.runInBackground = true;
+            _nm.NetworkConfig.TickRate = (uint)tick;
+
+            if (isServer)
+            {
+                Application.targetFrameRate = physicsHz;
+                Time.fixedDeltaTime = 1f / physicsHz;
+                transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
+                if (!_nm.StartServer()) { Debug.LogError("[Server] başlatılamadı"); Quit(1); return; }
+                ApplyNetworkConditions(transport, "Server");
+
+                _metrics = gameObject.AddComponent<ServerMetrics>();
+                _metrics.Match = match;
+                _metrics.CsvPath = StringArg("-metrics", null);
+                match.StartMatch();
+                var sync = gameObject.AddComponent<HeadSync>();
+                sync.Match = match;
+                sync.StartServer(_nm, (uint)tick);
+                InvokeRepeating(nameof(LogHead0), 5f, 5f);
+                Debug.Log($"[Server] port {port}, tick {tick} Hz, fizik {physicsHz} Hz, süre {duration} sn");
+            }
+            else
+            {
+                Application.targetFrameRate = 60;
+                transport.SetConnectionData(StringArg("-ip", "127.0.0.1"), port);
+                if (!_nm.StartClient()) { Debug.LogError("[Client] başlatılamadı"); Quit(1); return; }
+                ApplyNetworkConditions(transport, "Client");
+                _clientSync = gameObject.AddComponent<HeadSync>();
+                _clientSync.StartClient(_nm, (uint)tick);
+                _nm.OnClientConnectedCallback += id => Debug.Log($"[Client] bağlandı, id {id}");
+                _nm.OnClientDisconnectCallback += _ => Debug.Log("[Client] bağlantı koptu");
+                InvokeRepeating(nameof(LogClientProjectiles), 5f, 5f);
+            }
+
+            StartCoroutine(StopAfter(duration));
+        }
+
+        void LogClientProjectiles() =>
+            Debug.Log($"[Client] yerel mermi {Projectile.AliveCount}, kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}");
+
+        void LogHead0() =>
+            Debug.Log($"[Server] kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}, paket {HeadSync.LastPacketBytes} B");
+
+        IEnumerator StopAfter(int seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            if (_metrics != null)
+            {
+                Debug.Log(_metrics.Summary());
+                Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
+            }
+            if (_clientSync != null) Debug.Log(ClientSummary());
+            _nm.Shutdown();
+            Quit(0);
+        }
+
+        string ClientSummary()
+        {
+            var rtt = _nm.IsConnectedClient ? _nm.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId) : 0;
+            var n = Projectile.Corrections;
+            var avg = n > 0 ? Projectile.CorrectionErrorSum / n : 0;
+            return $"[ClientSummary] rtt_ms={rtt} {_clientSync.ClientSummary()} " +
+                   $"proj_corrections={n} proj_err_avg_m={avg:0.00} proj_err_max_m={Projectile.CorrectionErrorMax:0.00}";
+        }
+
+        /// <summary>
+        /// Unity Transport'un paket katmanı simülatörü: her yön RTT/2 gecikme, verilen titreşim ve kayıp.
+        /// Kayıp UDP paketine uygulanır; güvenilir teslimat bunun üstünde çalışmaya devam eder.
+        /// </summary>
+        static void ApplyNetworkConditions(UnityTransport transport, string role)
+        {
+            var rtt = IntArg("-latency", 0);
+            var jitter = IntArg("-jitter", 0);
+            var loss = float.TryParse(StringArg("-loss", null), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var l) ? l : 0f;
+            if (rtt == 0 && jitter == 0 && loss == 0) return;
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            transport.GetNetworkDriver().ModifyNetworkSimulatorParameters(new NetworkSimulatorParameter
+            {
+                SendDelayMS = (uint)(rtt / 2),
+                SendJitterMS = (uint)jitter,
+                SendPacketLossPercent = loss,
+            });
+            Debug.Log($"[{role}] ağ koşulu: RTT {rtt} ms, titreşim {jitter} ms, kayıp %{loss} (yön başına)");
+#else
+            Debug.LogError("Ağ simülatörü yalnız geliştirme derlemesinde çalışır");
+#endif
+        }
+
+        static void Quit(int code)
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit(code);
+#endif
+        }
+
+        static bool HasArg(string name) => Array.IndexOf(Environment.GetCommandLineArgs(), name) >= 0;
+
+        static string StringArg(string name, string fallback)
+        {
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
+        }
+
+        static int IntArg(string name, int fallback) =>
+            int.TryParse(StringArg(name, null), out var v) ? v : fallback;
+    }
+}

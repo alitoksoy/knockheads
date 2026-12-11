@@ -1,0 +1,35 @@
+namespace Knockheads.Game
+{
+    /// <summary>
+    /// Prototip için oyun parametreleri. Üretimde Nakama'daki sürümlü yapılandırmadan okunacak (YTD ADR-012).
+    /// </summary>
+    public static class GameConfig
+    {
+        // Karakter (YGD KRK-FR-020…030)
+        public const int MaxHp = 100;
+        public const float RespawnDelay = 5f;
+        public const float SpawnProtection = 2f;
+
+        // Hareket
+        public const float MaxSpeed = 7f;          // m/sn, toprak zeminde
+        public const float Acceleration = 25f;     // m/sn²
+
+        // Atış ve fizik (YGD FZK-FR-010…040)
+        public const float ProjectileSpeed = 20f;
+        public const float ProjectileLift = 0.08f; // nişana eklenen hafif yukarı açı
+        public const float ProjectileLifetime = 4f;
+        public const int MaxBounces = 3;
+        public const float FireCooldown = 0.5f;
+        public const int BaseDamage = 20;
+
+        // Ağır mühimmat (YGD MHM-FR-020…040)
+        public const int HeavyPerMatch = 5;
+        public const float HeavyMassMultiplier = 3f;
+        public const float HeavySpeedMultiplier = 0.7f;
+        public const int HeavyDamage = 35;
+
+        // Takımlar (YGD TKM-FR-010)
+        public const int Teams = 2;
+        public const int PlayersPerTeam = 10;
+    }
+}
