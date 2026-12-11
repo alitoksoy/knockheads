@@ -10,7 +10,7 @@ namespace Knockheads.Net
         public NetworkManager Nm { get; set; }
 
         float _fps, _deadSince = -1;
-        GUIStyle _big, _small, _center, _smallCenter, _midCenter;
+        GUIStyle _big, _small, _center, _smallCenter, _smallCenterDark;
 
         void Update()
         {
@@ -80,7 +80,7 @@ namespace Knockheads.Net
             GUI.Label(new Rect(16, 656, w - 32, 24),
                 CameraFollow.Current == CameraFollow.Mode.Chase
                     ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Sağ tık / Q / tekerlek / 1-2: silah   V: yukarıdan   Esc: çık"
-                    : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Sağ tık / Q / 1-2 / halkaya tık: silah   V: takip   Esc: çık", _small);
+                    : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Sağ tık / Q / 1-2 / düğmeye tık: silah   V: takip   Esc: çık", _small);
         }
 
         /// <summary>Fare göstergenin tıklanabilir bir öğesinin üzerinde mi (oradaki tık ateş sayılmaz).</summary>
@@ -88,64 +88,60 @@ namespace Knockheads.Net
 
         readonly System.Collections.Generic.List<Rect> _hotRects = new();
 
-        /// <summary>Şarjör göstergesi (MHM-FR-060): seçili mühimmat büyük halka, diğerleri yanında küçük halka.
-        /// Dolu dilimler kalan atışları, ortadaki sayı kalan atışı (doldururken kalan saniyeyi) gösterir.
-        /// Küçük halkaya tıklamak o türü seçer; tuşlar OwnerPrediction'da.</summary>
+        /// <summary>Şarjör göstergesi (MHM-FR-060): yalnız seçili mühimmatın şarjörü, tek halka. Dolu dilimler
+        /// kalan atışları, ortadaki sayı kalan atışı (doldururken kalan saniyeyi) gösterir. Halkanın solunda
+        /// mühimmat düğmeleri: seçili olan sarı; tıklamak seçer (tuşlar OwnerPrediction'da).</summary>
         void DrawMagazines(Head own, OwnerPrediction pred, float w, float scale)
         {
             var mag = own.Magazine.Value;
-            var selected = OwnerPrediction.SelectedWeapon;
-            const float bigR = 40f, smallR = 24f, gap = 18f, baseY = 660f;
-            var right = w - 22f;
+            var t = OwnerPrediction.SelectedWeapon;
+            const float radius = 40f, baseY = 660f;
             _hotRects.Clear();
 
-            // önce seçili, sonra diğerleri sağdan sola
-            var order = new System.Collections.Generic.List<int> { selected };
-            for (var t = 0; t < AmmoConfig.Count; t++) if (t != selected) order.Add(t);
-
-            foreach (var t in order)
+            var center = new Vector2(w - 22f - radius, baseY - 22f - radius);
+            var cap = mag.Capacity(t);
+            Disc(center, radius + 6f, new Color(0f, 0f, 0f, 0.6f));
+            if (cap > 0)
             {
-                var cap = mag.Capacity(t);
-                if (cap == 0) continue;
-                var isSel = t == selected;
-                var radius = isSel ? bigR : smallR;
-                var center = new Vector2(right - radius, baseY - 30f - radius);
-                var usable = pred == null || pred.CanUse(t);
-                var alpha = usable ? (isSel ? 1f : 0.8f) : 0.3f;
-
-                Disc(center, radius + 6f, new Color(0f, 0f, 0f, 0.6f));
-                if (isSel) Ring(center, radius + 11f, 3f, 1, 1, new Color(1f, 0.8f, 0.2f, 1f), 0f); // seçili: ince sarı çerçeve
-                var reloadEnd = mag.ReloadEnd(t);
                 string middle;
-                if (reloadEnd > 0f && usable)
+                var reloadEnd = mag.ReloadEnd(t);
+                if (reloadEnd > 0f)
                 {
                     var duration = Mathf.Max(0.01f, mag.ReloadDuration(t));
                     var left = Mathf.Max(0f, reloadEnd - (float)NetClock.Now);
                     var progress = 1f - Mathf.Clamp01(left / duration);
-                    Ring(center, radius, isSel ? 7f : 5f, 1, 1, new Color(0.52f, 0.52f, 0.55f, 1f), 0f); // opak: üst üste binen parçalar çizgi yapmasın
-                    Ring(center, radius, isSel ? 7f : 5f, 90, Mathf.FloorToInt(progress * 90), new Color(1f, 0.8f, 0.2f, 0.95f), 0f);
+                    Ring(center, radius, 7f, 1, 1, new Color(0.52f, 0.52f, 0.55f, 1f), 0f); // opak: üst üste binen parçalar çizgi yapmasın
+                    Ring(center, radius, 7f, 90, Mathf.FloorToInt(progress * 90), new Color(1f, 0.8f, 0.2f, 0.95f), 0f);
                     middle = $"{left:0.0}";
                 }
                 else
                 {
                     var rounds = mag.Rounds(t);
                     var segGap = cap > 1 ? Mathf.Min(10f, 120f / cap) : 0f;
-                    Ring(center, radius, isSel ? 7f : 5f, cap, cap, new Color(0.52f, 0.52f, 0.55f, alpha), segGap);
-                    Ring(center, radius, isSel ? 7f : 5f, cap, rounds, new Color(1f, 1f, 1f, 0.95f * alpha), segGap);
+                    Ring(center, radius, 7f, cap, cap, new Color(0.52f, 0.52f, 0.55f, 1f), segGap);
+                    Ring(center, radius, 7f, cap, rounds, new Color(1f, 1f, 1f, 0.95f), segGap);
                     middle = rounds.ToString();
                 }
+                GUI.Label(new Rect(center.x - radius, center.y - 16, radius * 2, 32), middle, _center);
+            }
+            GUI.Label(new Rect(center.x - 70, baseY - 16f, 140, 20), AmmoConfig.Types[t].Name, _smallCenter);
 
-                GUI.color = new Color(1f, 1f, 1f, alpha);
-                GUI.Label(new Rect(center.x - radius, center.y - 16, radius * 2, 32), middle, isSel ? _center : _midCenter);
-                var label = $"{t + 1}  {AmmoConfig.Types[t].Name}" + (t == AmmoConfig.Heavy ? $" · {own.HeavyLeft} hak" : "");
-                GUI.Label(new Rect(center.x - 70, baseY - 18f, 140, 20), label, _smallCenter);
+            // mühimmat düğmeleri: halkanın solunda, alttan yukarı
+            const float bw = 120f, bh = 26f;
+            var bx = center.x - radius - 16f - bw;
+            var by = baseY - 4f - bh;
+            for (var i = AmmoConfig.Count - 1; i >= 0; i--, by -= bh + 6f)
+            {
+                var r = new Rect(bx, by, bw, bh);
+                var isSel = i == t;
+                var usable = pred == null || pred.CanUse(i);
+                Fill(r, isSel ? new Color(1f, 0.8f, 0.2f, 0.95f) : new Color(0f, 0f, 0f, 0.6f));
+                var text = $"{i + 1}  {AmmoConfig.Types[i].Name}" + (i == AmmoConfig.Heavy ? $" · {own.HeavyLeft}" : "");
+                GUI.color = isSel ? Color.black : new Color(1f, 1f, 1f, usable ? 0.95f : 0.35f);
+                GUI.Label(r, text, _smallCenterDark);
                 GUI.color = Color.white;
-
-                var hit = new Rect(center.x - radius - 8, center.y - radius - 8, radius * 2 + 16, baseY + 4f - (center.y - radius - 8));
-                _hotRects.Add(new Rect(hit.x * scale, hit.y * scale, hit.width * scale, hit.height * scale));
-                if (!isSel && pred != null && GUI.Button(hit, GUIContent.none, GUIStyle.none)) pred.SelectWeapon(t);
-
-                right = center.x - radius - gap - 16f;
+                _hotRects.Add(new Rect(r.x * scale, r.y * scale, r.width * scale, r.height * scale));
+                if (!isSel && usable && pred != null && GUI.Button(r, GUIContent.none, GUIStyle.none)) pred.SelectWeapon(i);
             }
 
             var mouse = Input.mousePosition;
@@ -219,9 +215,9 @@ namespace Knockheads.Net
             _small = new GUIStyle(GUI.skin.label) { fontSize = 14 };
             _center = new GUIStyle(_big) { alignment = TextAnchor.MiddleCenter, fontSize = 24 };
             _smallCenter = new GUIStyle(_small) { alignment = TextAnchor.MiddleCenter };
-            _midCenter = new GUIStyle(_center) { fontSize = 16 };
             _big.normal.textColor = _small.normal.textColor = _center.normal.textColor = _smallCenter.normal.textColor = Color.white;
-            _midCenter.normal.textColor = Color.white;
+            _smallCenterDark = new GUIStyle(_smallCenter) { fontStyle = FontStyle.Bold };
+            _smallCenterDark.normal.textColor = Color.white; // renk GUI.color ile verilir
         }
     }
 }

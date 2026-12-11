@@ -340,8 +340,10 @@ ağır mühimmat değerleri henüz oyunla denenmedi (AK-015 açık).
 Silah seçimi (11.12.2026): girdi bayrağının 1–3. bitleri seçili mühimmat indeksini taşır (en çok 8 tür; eski
 "ağır" biti 1 numaralı türle aynı, paket boyu değişmedi). Sunucu yalnız seçili türle ateş eder; seçili tür boşsa,
 dolduruluyorsa ya da ağır hakkı bittiyse atış olmaz, başka türe kendiliğinden geçilmez. Seçim istemcide:
-1/2, Q, sağ tık, takip kamerasında tekerlek, göstergede halkaya tık (oradaki tık ateş sayılmaz). Takip
+1/2, Q, sağ tık, takip kamerasında tekerlek, göstergedeki mühimmat düğmesine tık (oradaki tık ateş sayılmaz). Takip
 kamerasında nişangahın altında seçili tür ve kalan atış yazar. 4 istemcili koşu: bant yükü 52 kbps, hata yok.
+Oyun testinden sonra gösterge sadeleştirildi: yalnız seçili mühimmatın şarjörü tek halkada görünür, seçim
+değişince halka o mühimmata geçer; solunda tıklanabilir mühimmat düğmeleri (seçili sarı, ağırda kalan hak).
 
 Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
 kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
