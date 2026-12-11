@@ -1,0 +1,9 @@
+[InputSummary] applied=6140 starved=610 dropped=0 queue_avg=1.94
+[ClientSummary] connect_attempts=1 connect_s=0.71 rtt_ms=233 snap_loss=3.0% arrival_ms=51.5 arrival_jitter_ms=19.4 underrun=0.5% proj_corrections=3709 proj_err_avg_m=0.54 proj_err_max_m=16.37
+[PredictionSummary] inputs=1476 states=1405 ack_ms_avg=295 ack_ms_max=319 err_m_avg=0.024 err_m_p95=0.095 err_m_max=1.19 corrections=66 (4.7%) corr_m_avg=0.77 over_1m=1 kbps_up=8.8
+[ClientSummary] connect_attempts=1 connect_s=0.71 rtt_ms=233 snap_loss=3.1% arrival_ms=51.5 arrival_jitter_ms=19.3 underrun=0.5% proj_corrections=3709 proj_err_avg_m=0.56 proj_err_max_m=11.75
+[PredictionSummary] inputs=1584 states=1516 ack_ms_avg=302 ack_ms_max=338 err_m_avg=0.025 err_m_p95=0.096 err_m_max=1.56 corrections=68 (4.5%) corr_m_avg=0.74 over_1m=1 kbps_up=9.5
+[ClientSummary] connect_attempts=1 connect_s=0.70 rtt_ms=233 snap_loss=2.3% arrival_ms=51.2 arrival_jitter_ms=18.4 underrun=0.3% proj_corrections=3709 proj_err_avg_m=0.53 proj_err_max_m=12.84
+[PredictionSummary] inputs=1620 states=1561 ack_ms_avg=311 ack_ms_max=351 err_m_avg=0.034 err_m_p95=0.092 err_m_max=1.60 corrections=65 (4.2%) corr_m_avg=0.92 over_1m=3 kbps_up=9.7
+[ClientSummary] connect_attempts=1 connect_s=0.82 rtt_ms=233 snap_loss=3.6% arrival_ms=51.7 arrival_jitter_ms=19.6 underrun=0.5% proj_corrections=3709 proj_err_avg_m=0.51 proj_err_max_m=15.61
+[PredictionSummary] inputs=1466 states=1394 ack_ms_avg=298 ack_ms_max=338 err_m_avg=0.030 err_m_p95=0.121 err_m_max=1.93 corrections=98 (7.0%) corr_m_avg=0.71 over_1m=2 kbps_up=8.8

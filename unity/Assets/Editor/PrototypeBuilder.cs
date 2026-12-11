@@ -35,8 +35,16 @@ namespace Knockheads.EditorTools
             var team1 = Mat("Team1", new Color(0.2f, 0.45f, 0.95f));
             var projectileMat = Mat("Projectile", new Color(1f, 1f, 1f, 0.5f));
 
+            // Kafa: sürtünmesiz (dönme kapalı), böylece yatay hareket yalnız ivme ve sönümle değişir ve istemci
+            // kendi hareketini sunucuyla tutarlı tahmin edebilir (ADR-008).
+            var headPhysics = Asset(new PhysicsMaterial("Head")
+            {
+                bounciness = 0.6f, dynamicFriction = 0f, staticFriction = 0f,
+                bounceCombine = PhysicsMaterialCombine.Maximum, frictionCombine = PhysicsMaterialCombine.Minimum,
+            }, "Head.physicMaterial");
+
             var projectilePrefab = BuildProjectilePrefab(bouncy, projectileMat);
-            var headPrefab = BuildHeadPrefab(bouncy, team0, projectilePrefab);
+            var headPrefab = BuildHeadPrefab(headPhysics, team0, projectilePrefab);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
             var cam = Camera.main!;
@@ -118,7 +126,9 @@ namespace Knockheads.EditorTools
             rb.linearDamping = 0.5f;
             rb.angularDamping = 0.5f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            rb.freezeRotation = true;
             AddNetworking(go);
+            go.GetComponent<NetworkObject>().DontDestroyWithOwner = true; // istemci ayrılınca kafa bota döner
             var head = go.AddComponent<Head>();
             Set(head, "projectilePrefab", projectile);
             go.AddComponent<BotBrain>();

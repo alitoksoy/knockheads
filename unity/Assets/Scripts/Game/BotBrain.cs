@@ -30,6 +30,7 @@ namespace Knockheads.Game
 
         void Update()
         {
+            if (!_self.IsOwnedByServer) return; // oyuncu kontrolünde
             if (Match == null || !_self.Alive.Value) { _self.SetInput(Vector2.zero, Vector3.forward, false, false); return; }
 
             if (Time.time >= _nextRetarget || _target == null || !_target.Alive.Value)

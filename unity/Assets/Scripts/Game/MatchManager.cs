@@ -47,6 +47,27 @@ namespace Knockheads.Game
             return basePos + offset + Vector3.up * 0.6f;
         }
 
+        /// <summary>İstemciye boştaki bir kafayı verir; takımlar sırayla doldurulur.</summary>
+        public void AssignPlayer(ulong clientId)
+        {
+            var assigned = 0;
+            foreach (var h in _heads)
+            {
+                if (h.IsOwnedByServer) continue;
+                if (h.OwnerClientId == clientId) return;
+                assigned++;
+            }
+
+            var team = assigned % GameConfig.Teams;
+            Head pick = null;
+            foreach (var h in _heads)
+                if (h.IsOwnedByServer && (pick == null || h.Team.Value == team && pick.Team.Value != team)) pick = h;
+            if (pick == null) return;
+
+            pick.NetworkObject.ChangeOwnership(clientId);
+            Debug.Log($"[Server] istemci {clientId} -> kafa {pick.Slot.Value} (takım {pick.Team.Value})");
+        }
+
         public Head NearestEnemy(Head self)
         {
             Head best = null;

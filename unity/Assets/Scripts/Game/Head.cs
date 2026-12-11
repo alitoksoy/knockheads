@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Knockheads.Net;
 using Unity.Netcode;
 using UnityEngine;
@@ -6,7 +7,9 @@ namespace Knockheads.Game
 {
     /// <summary>
     /// Oyuncunun kafası. Tüm hareket, atış ve hasar kararları sunucuda verilir (YTD ADR-002, ADR-008).
-    /// Sahibi olan istemci girdisini <see cref="SubmitInputRpc"/> ile gönderir; botlar doğrudan <see cref="SetInput"/> çağırır.
+    /// Sahibi olan istemci sıra numaralı girdisini <see cref="SubmitInputsRpc"/> ile gönderir; sunucu girdileri kuyruğa alır,
+    /// her fizik adımında birini uygular ve sahibine <see cref="OwnerStateRpc"/> ile hangi girdiyi uyguladığını ve kafanın
+    /// durumunu bildirir (istemci tahmini ve uzlaştırma için). Botlar doğrudan <see cref="SetInput"/> çağırır.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public sealed class Head : NetworkBehaviour
@@ -62,33 +65,124 @@ namespace Knockheads.Game
             _heavy = heavy;
         }
 
-        [Rpc(SendTo.Server)]
-        public void SubmitInputRpc(Vector2 move, Vector3 aim, bool fire, bool heavy, RpcParams rpcParams = default)
+        // --- oyuncu kontrolü (ADR-008: istemci tahmini ve sunucu uzlaştırması) ---
+
+        const int MaxInputQueue = 4; // fazlası gecikme demek: en eskiler atılır
+
+        readonly SortedDictionary<uint, InputFrame> _inputQueue = new();
+        uint _lastAppliedSeq;
+        InputFrame _lastInput;
+        bool _hasPlayerInput;
+        bool _buffering;
+
+        /// <summary>Kuyruk boşalınca tüketime yeniden başlamak için gereken girdi sayısı (titreşim tamponu, -inputBuffer).</summary>
+        public static int InputBufferTarget = 1;
+
+        // sunucu ölçümleri (tüm oyuncu kafaları)
+        static int _inputsApplied, _inputsStarved, _inputsDropped, _queueSamples;
+        static long _queueLenSum;
+
+        public static string InputSummary() =>
+            $"[InputSummary] applied={_inputsApplied} starved={_inputsStarved} dropped={_inputsDropped} " +
+            $"queue_avg={(_queueSamples > 0 ? (double)_queueLenSum / _queueSamples : 0):0.00}";
+
+        /// <summary>Herhangi bir kafa üzerinden çağrılır; sunucu istemciye boştaki bir kafayı verir.</summary>
+        [Rpc(SendTo.Server, RequireOwnership = false)]
+        public void RequestControlRpc(RpcParams rpcParams = default) => Match?.AssignPlayer(rpcParams.Receive.SenderClientId);
+
+        /// <summary>Girdi ve önceki iki girdi birlikte gönderilir; kaybolan paket sonrakiyle telafi edilir.</summary>
+        [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]
+        public void SubmitInputsRpc(uint seq, InputFrame current, InputFrame previous1, InputFrame previous2, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
-            SetInput(move, aim, fire, heavy);
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || IsOwnedByServer) return;
+            Enqueue(seq, current);
+            if (seq >= 1) Enqueue(seq - 1, previous1);
+            if (seq >= 2) Enqueue(seq - 2, previous2);
+        }
+
+        void Enqueue(uint seq, InputFrame frame)
+        {
+            if (seq == 0 || (_hasPlayerInput && seq <= _lastAppliedSeq)) return;
+            _inputQueue.TryAdd(seq, frame);
+        }
+
+        /// <summary>Sahibine: son uygulanan girdinin sıra numarası ve bu girdiden sonraki kafa durumu.</summary>
+        [Rpc(SendTo.Owner, Delivery = RpcDelivery.Unreliable)]
+        void OwnerStateRpc(uint seq, Vector3 position, Vector3 velocity, bool alive)
+        {
+            if (TryGetComponent<OwnerPrediction>(out var prediction)) prediction.OnServerState(seq, position, velocity, alive);
+        }
+
+        public override void OnGainedOwnership()
+        {
+            if (IsServer)
+            {
+                // istemci ayrıldı, kafa bota döndü
+                _inputQueue.Clear();
+                _hasPlayerInput = false;
+                SetInput(Vector2.zero, Vector3.forward, false, false);
+            }
+            else if (IsOwner && !TryGetComponent<OwnerPrediction>(out _))
+            {
+                gameObject.AddComponent<OwnerPrediction>();
+                Debug.Log($"[Client] kafa {Slot.Value} kontrolümde (takım {Team.Value})");
+            }
+        }
+
+        public override void OnLostOwnership()
+        {
+            if (!IsServer && TryGetComponent<OwnerPrediction>(out var prediction)) Destroy(prediction);
+        }
+
+        void ServerPlayerStep()
+        {
+            // Önceki adımın sonucu: son uygulanan girdi (henüz yoksa 0) ve fizik adımından sonraki durum.
+            // Girdi gelmeden de gönderilir: istemci tahmine ilk durumla başlar.
+            OwnerStateRpc(_lastAppliedSeq, _rb.position, _rb.linearVelocity, Alive.Value);
+
+            while (_inputQueue.Count > MaxInputQueue)
+            {
+                using var e = _inputQueue.Keys.GetEnumerator();
+                e.MoveNext();
+                _inputQueue.Remove(e.Current);
+                _inputsDropped++;
+            }
+
+            _queueLenSum += _inputQueue.Count;
+            _queueSamples++;
+
+            if (_buffering && _inputQueue.Count >= InputBufferTarget) _buffering = false;
+
+            if (!_buffering && _inputQueue.Count > 0)
+            {
+                using var e = _inputQueue.GetEnumerator();
+                e.MoveNext();
+                var (seq, frame) = (e.Current.Key, e.Current.Value);
+                _inputQueue.Remove(seq);
+                _lastAppliedSeq = seq;
+                _lastInput = frame;
+                _hasPlayerInput = true;
+                _inputsApplied++;
+            }
+            else if (_hasPlayerInput)
+            {
+                if (Alive.Value) _inputsStarved++; // girdi yok ya da tampon doluyor: son girdi tekrarlanır (ölüyken istemci göndermez)
+                if (_inputQueue.Count == 0) _buffering = true;
+            }
+
+            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Heavy);
         }
 
         void FixedUpdate()
         {
-            if (!IsServer || !IsSpawned || !Alive.Value) return;
+            if (!IsServer || !IsSpawned) return;
+            if (!IsOwnedByServer) ServerPlayerStep();
+            if (!Alive.Value) return;
 
-            var factor = GroundFactor();
-            var wish = new Vector3(_move.x, 0f, _move.y) * (GameConfig.MaxSpeed * factor);
-            var v = _rb.linearVelocity;
-            var horizontal = new Vector3(v.x, 0f, v.z);
-            var delta = Vector3.ClampMagnitude(wish - horizontal, GameConfig.Acceleration * Time.fixedDeltaTime);
-            if (_move.sqrMagnitude > 0.01f) _rb.AddForce(delta, ForceMode.VelocityChange);
+            var delta = Movement.VelocityChange(_rb.linearVelocity, _move, Movement.GroundFactor(transform.position), Time.fixedDeltaTime);
+            if (delta != Vector3.zero) _rb.AddForce(delta, ForceMode.VelocityChange);
 
             if (_fire && Time.time >= _nextFire) Fire();
-        }
-
-        float GroundFactor()
-        {
-            if (Physics.Raycast(transform.position, Vector3.down, out var hit, 1.2f) &&
-                hit.collider.TryGetComponent<GroundZone>(out var zone))
-                return zone.SpeedFactor;
-            return 1f;
         }
 
         void Fire()

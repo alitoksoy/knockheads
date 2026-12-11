@@ -1,0 +1,204 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Knockheads.Game
+{
+    /// <summary>
+    /// İstemci: kendi kafasının tahmini ve uzlaştırması (YTD ADR-008, YGD GNL-NFR-030).
+    /// Her fizik adımında girdi üretir (prototipte otopilot), sunucuya sıra numarasıyla gönderir ve aynı hareket
+    /// formülüyle (<see cref="Movement"/>) kafayı hemen yürütür. Sunucu "şu girdiyi uyguladım, durum bu" dediğinde o
+    /// sıradaki tahminle karşılaştırır; fark eşiği aşarsa sunucu durumundan sonraki girdileri yeniden oynatır.
+    /// Ekrandaki sıçrama <see cref="SmoothTime"/> içinde yumuşatılır.
+    /// Tahmin yalnız sabit engelleri bilir; diğer kafalarla ve mermilerle itişme sunucudan düzeltme olarak gelir.
+    /// </summary>
+    [RequireComponent(typeof(Head))]
+    public sealed class OwnerPrediction : MonoBehaviour
+    {
+        const int History = 256;
+        const float CorrectThreshold = 0.1f;   // m; altı yuvarlama ve küçük sapma sayılır
+        const float TeleportDistance = 5f;     // ölüm/doğma: ölçüme katılmaz, doğrudan atlanır
+        const float SmoothTime = 0.1f;
+        const float BounceThreshold = 2f;      // Unity varsayılanı: bunun altındaki çarpmada sekme yok
+        const float Bounciness = 0.6f;
+
+        Head _head;
+        SphereCollider _collider;
+        float _damping;
+
+        bool _active;
+        uint _seq, _resyncSeq;
+        Vector3 _pos, _vel, _visualOffset;
+        readonly InputFrame[] _inputs = new InputFrame[History];
+        readonly Vector3[] _predicted = new Vector3[History];
+        readonly float[] _sentAt = new float[History];
+        readonly Collider[] _overlaps = new Collider[16];
+
+        // otopilot
+        Head _target;
+        float _nextRetarget, _strafeSign = 1f;
+
+        // ölçümler
+        static int _inputsSent, _states, _corrections, _bigErrors, _bigCorrLogged;
+        static double _errSum, _ackSum, _corrSum;
+        static float _errMax, _ackMax;
+        static readonly List<float> Errors = new();
+
+        public static string Summary()
+        {
+            if (_states == 0) return "[PredictionSummary] durum yok";
+            Errors.Sort();
+            var p95 = Errors.Count > 0 ? Errors[(int)(Errors.Count * 0.95f)] : 0;
+            return "[PredictionSummary] " +
+                   $"inputs={_inputsSent} states={_states} ack_ms_avg={_ackSum / _states * 1000:0} ack_ms_max={_ackMax * 1000:0} " +
+                   $"err_m_avg={_errSum / _states:0.000} err_m_p95={p95:0.000} err_m_max={_errMax:0.00} " +
+                   $"corrections={_corrections} ({100.0 * _corrections / _states:0.0}%) corr_m_avg={(_corrections > 0 ? _corrSum / _corrections : 0):0.00} " +
+                   $"over_1m={_bigErrors}";
+        }
+
+        void Awake()
+        {
+            _head = GetComponent<Head>();
+            _collider = GetComponent<SphereCollider>();
+            _damping = GetComponent<Rigidbody>().linearDamping;
+        }
+
+        void FixedUpdate()
+        {
+            if (!_head.IsSpawned || !_head.Alive.Value) { _active = false; return; }
+            if (!_active) return; // ilk sunucu durumunu bekle
+
+            var input = AutoPilot();
+            _seq++;
+            var i = (int)(_seq % History);
+            _inputs[i] = input;
+            _sentAt[i] = Time.realtimeSinceStartup;
+            _head.SubmitInputsRpc(_seq, input, _inputs[(int)((_seq - 1) % History)], _inputs[(int)((_seq - 2) % History)]);
+            _inputsSent++;
+
+            Step(ref _pos, ref _vel, input);
+            _predicted[i] = _pos;
+        }
+
+        void Update()
+        {
+            if (!_active) return;
+            _visualOffset *= Mathf.Exp(-Time.deltaTime / SmoothTime);
+            transform.position = _pos + _visualOffset;
+        }
+
+        public void OnServerState(uint seq, Vector3 position, Vector3 velocity, bool alive)
+        {
+            if (!alive) { _active = false; return; }
+            if (!_active)
+            {
+                // ilk durum ya da yeniden doğma: buradan başla, eski sıra numaralarını yok say
+                _pos = position;
+                _vel = velocity;
+                _visualOffset = Vector3.zero;
+                _resyncSeq = _seq;
+                _active = true;
+                return;
+            }
+            if (seq <= _resyncSeq || seq > _seq || _seq - seq >= History) return;
+
+            var i = (int)(seq % History);
+            var predicted = _predicted[i];
+            var error = Vector2.Distance(new Vector2(predicted.x, predicted.z), new Vector2(position.x, position.z));
+            if (error > TeleportDistance)
+            {
+                _pos = position;
+                _vel = velocity;
+                _visualOffset = Vector3.zero;
+                _resyncSeq = _seq;
+                return;
+            }
+
+            _states++;
+            var ack = Time.realtimeSinceStartup - _sentAt[i];
+            _ackSum += ack;
+            if (ack > _ackMax) _ackMax = ack;
+            _errSum += error;
+            if (error > _errMax) _errMax = error;
+            if (error > 1f) _bigErrors++;
+            Errors.Add(error);
+
+            // Yükseklik tahmin edilmez (rampa, sekme): sunucunun son bildirdiği yükseklik kullanılır
+            _pos.y = position.y;
+
+            if (error <= CorrectThreshold) return;
+
+            // Uzlaştırma: sunucu durumundan sonraki girdileri yeniden oynat
+            var before = _pos;
+            var p = position;
+            p.y = _pos.y;
+            var v = velocity;
+            for (var s = seq + 1; s <= _seq; s++)
+            {
+                Step(ref p, ref v, _inputs[(int)(s % History)]);
+                _predicted[(int)(s % History)] = p;
+            }
+            _corrections++;
+            var jump = Vector2.Distance(new Vector2(before.x, before.z), new Vector2(p.x, p.z));
+            _corrSum += jump;
+            if (jump > 2f && _bigCorrLogged++ < 8)
+                Debug.Log($"[PredDiag] düzeltme {jump:0.0} m: hata {error:0.00}, yeniden oynanan {_seq - seq} adım, " +
+                          $"sunucu {position:F1} v{velocity:F1}, önce {before:F1}, sonra {p:F1}, tahmin(seq) {predicted:F1}");
+            _visualOffset += before - p;
+            _pos = p;
+            _vel = v;
+        }
+
+        /// <summary>Sunucudaki adımın karşılığı: ivme, sönüm, konum, sabit engellerle çarpışma.</summary>
+        void Step(ref Vector3 p, ref Vector3 v, InputFrame input)
+        {
+            var dt = Time.fixedDeltaTime;
+            v += Movement.VelocityChange(v, input.Move, Movement.GroundFactor(p), dt);
+            v.y = 0f;
+            v *= Mathf.Max(0f, 1f - _damping * dt);
+            p += v * dt;
+            ResolveStatic(ref p, ref v);
+        }
+
+        void ResolveStatic(ref Vector3 p, ref Vector3 v)
+        {
+            var n = Physics.OverlapSphereNonAlloc(p, _collider.radius, _overlaps, ~0, QueryTriggerInteraction.Ignore);
+            for (var k = 0; k < n; k++)
+            {
+                var c = _overlaps[k];
+                if (c.TryGetComponent<Head>(out _) || c.TryGetComponent<Projectile>(out _) || c.TryGetComponent<GroundZone>(out _)) continue;
+                if (!Physics.ComputePenetration(_collider, p, Quaternion.identity, c, c.transform.position, c.transform.rotation,
+                        out var dir, out var dist)) continue;
+                p += dir * dist;
+                var vn = Vector3.Dot(v, dir);
+                if (vn < 0f) v -= (1f + (-vn > BounceThreshold ? Bounciness : 0f)) * vn * dir;
+            }
+        }
+
+        /// <summary>İnsan yerine: en yakın rakibe yaklaş, yakında yan yan dolaş, nişan al ve ateş et.</summary>
+        InputFrame AutoPilot()
+        {
+            if (Time.time >= _nextRetarget || _target == null || !_target.Alive.Value)
+            {
+                _target = null;
+                var best = float.MaxValue;
+                foreach (var h in Head.All)
+                {
+                    if (h == _head || !h.Alive.Value || h.Team.Value == _head.Team.Value) continue;
+                    var d = (h.transform.position - _pos).sqrMagnitude;
+                    if (d < best) { best = d; _target = h; }
+                }
+                _nextRetarget = Time.time + 0.5f;
+                if (Random.value < 0.15f) _strafeSign = -_strafeSign;
+            }
+            if (_target == null) return InputFrame.Create(Vector2.zero, Vector3.forward, false, false);
+
+            var to = _target.transform.position - _pos;
+            to.y = 0f;
+            var dist = to.magnitude;
+            var dir = dist > 0.01f ? to / dist : Vector3.forward;
+            var side = Vector3.Cross(Vector3.up, dir) * _strafeSign;
+            var moveWorld = dist > 9f ? dir + side * 0.3f : side - dir * 0.2f;
+            return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, false);
+        }
+    }
+}

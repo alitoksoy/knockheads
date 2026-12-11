@@ -175,6 +175,52 @@ sayılıyordu. Ortalamalar bu yüzden doğrudan karşılaştırılamaz; uç değ
    takıldı, 5 sn sonra ikinci denemede bağlandı.
 5. Bant genişliği değişmedi (garantili sekme olayı ek yük getirmedi).
 
+## Girdi gönderen istemci: tahmin ve uzlaştırma (11.12.2026)
+
+**Yapılanlar:**
+
+- **Kontrol:** `-play` ile bağlanan istemci sunucudan bir kafa ister; sunucu boştaki bir kafanın sahipliğini
+  verir (takımlar sırayla), kafanın botu durur. İstemci ayrılınca kafa yok olmaz, bota döner (`DontDestroyWithOwner`).
+- **Girdi:** her fizik adımında sıra numaralı, 6 baytlık girdi (hareket 2 × sbyte, nişan açısı, ateş/ağır);
+  pakette önceki iki girdi de tekrar edilir, kayıp sonraki paketle telafi edilir. Prototipte girdiyi otopilot üretir.
+- **Sunucu:** girdileri kuyruğa alır (en çok 4), her fizik adımında birini uygular; girdi yoksa son girdiyi
+  tekrarlar. Her adımda sahibine son uygulanan sıra numarasını ve kafanın konum/hızını gönderir.
+- **İstemci tahmini:** kendi kafasını aynı hareket formülüyle hemen yürütür; sabit engellerle çarpışmayı da
+  hesaplar. Sunucu durumu gelince o sıradaki tahminle karşılaştırır; yatay fark 0,1 m'yi aşarsa sunucu
+  durumundan sonraki girdileri yeniden oynatır, ekrandaki sıçramayı 100 ms'de yumuşatır. Yükseklik tahmin
+  edilmez, sunucudan alınır.
+- **Hareket modeli kararı:** tahminin tutarlı olması için kafalarda fiziksel dönme kapalı ve zemin sürtünmesi
+  sıfır (sekme katsayısı 0,6 aynı). Yuvarlanan küre, ivmenin bir kısmını dönmeye harcadığı için istemcide
+  birebir hesaplanamıyordu. Görsel dönme istemcide hızdan türetilebilir. **Oyun hissi testinde doğrulanmalı.**
+
+**Ölçüm** (4 oyuncu + 16 bot; fizik 30 Hz):
+
+| Profil | Tahmin hatası ort. / %95 / en çok | Düzeltme oranı | Düzeltmede sıçrama ort. | Girdi onay süresi | Bant aşağı / yukarı | Aç kalan adım |
+|---|---|---|---|---|---|---|
+| Ağ koşulu yok, tick 30 | 2–3 cm / 10–12 cm / 0,5 m | %5–7 | 0,35 m | 76–79 ms | 90 / 9 kbps | %0,3 |
+| 150 ms, 20 ms, %3, tick 30 | 2–3 cm / 7–11 cm / 0,9–1,4 m | %4–6 | 0,76–0,88 m | 284–305 ms | 91 / 9 kbps | %8 |
+| 150 ms, 20 ms, %3, tick 20 | 2–3 cm / 9–12 cm / 1,2–1,9 m | %4–7 | 0,71–0,92 m | 295–311 ms | 77 / 9 kbps | %9 |
+
+Notlar:
+
+- Onay süresi = girdinin gönderilmesinden sunucunun "uyguladım" bildiriminin gelmesine kadar: RTT, kuyrukta
+  bekleme (ortalama 1,2–1,9 adım) ve bir fizik adımı. Oyuncu kendi hareketini bu süreyi beklemeden görür.
+- Sunucuda 2 girdilik titreşim tamponu denendi (`-inputBuffer 2`): düzeltme oranı benzer, onay süresi ~12 ms
+  uzadı; varsayılan 1'de kalındı.
+- Aç kalan adımın kaynağı kayıp ve titreşim; ilk ölçümdeki %14'lük değer ölü geçen sürenin de sayılmasından
+  kaynaklanan bir ölçüm hatasıydı.
+- Sahibe giden durum mesajı aşağı bandı ~10–15 kbps artırdı (tam float konum/hız, her fizik adımında).
+- Tick 20'de fizik yine 30 Hz; tick yalnız ağ gönderimini etkiler. Tahmin kalitesi iki tick'te benzer, bant
+  20 Hz'de %15 düşük.
+
+**Değerlendirme:**
+
+1. Kendi hareketi gecikmeden bağımsız olarak anında görünüyor; tahmin hatası ortalama 2–3 cm (YGD GNL-NFR-030).
+2. Düzeltmeler adımların %4–7'sinde; çoğu diğer kafalarla ve mermilerle itişmeden (tahmin bunları bilmiyor).
+   150 ms'de ortalama sıçrama ~0,8 m; 100 ms yumuşatmayla görünür bir kayma olarak hissedilebilir.
+3. Tick kararı için ölçülebilir fark bant genişliğinde (20 Hz %15 düşük); tahmin kalitesi aynı. Kontrol hissi
+   ancak insanla test edilebilir.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin
@@ -212,8 +258,9 @@ testi ve gerçek ortam (Linux, OVH, mobil ağ) ölçümü kaldı.
 2. **Bağlantı takılmasının nedeni:** yeniden deneme çalışıyor; ilk denemenin neden
    takıldığı (el sıkışma mesajı kaybı) ayrıca incelenmeli.
 3. **Sunucu kare hızı = tick hızının katı** (20 Hz tick için 60 ya da 20 kare/sn).
-4. **Girdi gönderen istemci:** istemci tahmini ve uzlaştırma (TAK-004); kontrol
-   hissine göre tick 20 / 30 kararı (ADR-008).
+4. **İnsanla kontrol hissi testi:** grafik istemciyle (Mac ya da Android) gerçek girdi; tick 20 / 30
+   kararı (ADR-008) ve dönmesiz/sürtünmesiz hareket modelinin onayı. Sahibe giden durum mesajının
+   sıkıştırılması (santimetre konum, tick hızında) ve kendi atışında merminin hemen gösterilmesi.
 5. **Kafa paketinde sunucu zamanı:** ara değer şu an alış zamanını kullanıyor; test
    edilen koşullarda yeterli çıktı, gerçek mobil ağda yeniden bakılmalı.
 6. **Mesaj türüne göre bant ölçümü** ve atış olayındaki vektörlerin sıkıştırılması.
@@ -224,8 +271,7 @@ testi ve gerçek ortam (Linux, OVH, mobil ağ) ölçümü kaldı.
 
 ## Bilinen sınırlar
 
-- İstemciler girdi göndermiyor; istemci tahmini ve uzlaştırma (TAK-004 kararı) bu
-  prototipte yok.
+- Girdiyi insan değil otopilot üretiyor; kontrol hissi ölçülmedi.
 - Sunucu macOS'ta; üretimde Linux olacak.
 - Ağ koşulu yazılımla benzetildi (aynı makinede); gerçek mobil ağda (hücresel, Wi-Fi geçişi) test edilmedi.
 - Geliştirme derlemesi, sürüm derlemesinden biraz daha yavaş; CPU değerleri benzer çıktı.

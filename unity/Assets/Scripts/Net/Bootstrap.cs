@@ -12,7 +12,8 @@ namespace Knockheads.Net
     /// <summary>
     /// Komut satırından sunucu veya gözlemci istemci başlatır (YTD ADR-002, ADR-008; TAK-003 prototipi).
     /// Sunucu:   -server [-port 7777] [-tick 30] [-physicsHz 30] [-duration 120] [-metrics yol.csv]
-    /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-tick 30] [-physicsHz 30] [-interp 0.05] [-duration 120]
+    /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-tick 30] [-physicsHz 30] [-interp 0.05] [-play] [-duration 120]
+    ///           -play: bir kafanın kontrolünü ister; girdiyi otopilot üretir, kendi kafası tahmin ve uzlaştırmayla yürür.
     /// Ağ koşulu (ikisinde de, geliştirme derlemesi gerekir): [-latency RTT_ms] [-jitter ms] [-loss yüzde]
     /// Argüman yoksa hiçbir şey başlatmaz (editörde elle test için).
     /// </summary>
@@ -26,6 +27,8 @@ namespace Knockheads.Net
         ServerMetrics _metrics;
         HeadSync _clientSync;
         int _connectAttempts;
+        float _connectedAt;
+        long _bytesAtConnect;
         float _connectSeconds = -1;
 
         const float ConnectTimeout = 5f;   // TAK-012: bu sürede bağlanamazsa yeniden dene
@@ -53,6 +56,7 @@ namespace Knockheads.Net
             if (isServer)
             {
                 Application.targetFrameRate = physicsHz;
+                Head.InputBufferTarget = Mathf.Max(1, IntArg("-inputBuffer", 1));
                 transport.SetConnectionData("0.0.0.0", port, "0.0.0.0");
                 if (!_nm.StartServer()) { Debug.LogError("[Server] başlatılamadı"); Quit(1); return; }
                 ApplyNetworkConditions(transport, "Server");
@@ -104,6 +108,13 @@ namespace Knockheads.Net
                 if (_nm.IsConnectedClient)
                 {
                     _connectSeconds = Time.realtimeSinceStartup - started;
+                    _connectedAt = Time.realtimeSinceStartup;
+                    _bytesAtConnect = MeteredTransport.TotalBytesSent;
+                    if (HasArg("-play"))
+                    {
+                        while (Head.All.Count == 0) yield return null;
+                        Head.All[0].RequestControlRpc();
+                    }
                     yield break;
                 }
 
@@ -128,11 +139,14 @@ namespace Knockheads.Net
             {
                 Debug.Log(_metrics.Summary());
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
+                Debug.Log(Head.InputSummary());
             }
             if (_clientSync != null)
             {
                 Debug.Log(ClientSummary());
                 Debug.Log("[ClientDiag] " + Projectile.DiagnosticSummary());
+                var up = (MeteredTransport.TotalBytesSent - _bytesAtConnect) * 8 / 1000.0 / Mathf.Max(1f, Time.realtimeSinceStartup - _connectedAt);
+                Debug.Log($"{OwnerPrediction.Summary()} kbps_up={up:0.0}");
             }
             _nm.Shutdown();
             Quit(0);

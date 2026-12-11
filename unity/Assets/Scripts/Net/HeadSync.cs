@@ -175,7 +175,7 @@ namespace Knockheads.Net
             foreach (var (slot, buf) in _buffers)
             {
                 var head = Head.BySlot(slot);
-                if (head == null || buf.Count == 0) continue;
+                if (head == null || buf.Count == 0 || head.IsOwner) continue; // kendi kafası tahminle yürür
                 head.transform.position = Sample(buf, renderTime);
 
                 // Tampon boşalması: yakın zamanda hareket eden kafa için gösterim zamanı en yeni noktayı geçti
