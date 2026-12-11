@@ -13,7 +13,9 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 ## Açık işler (öneri sırası)
 
 0. Şarjör prototipte (AmmoConfig, -ammo0/-ammo1), halka göstergeli. Temel 8 / 200 ms oyunla onaylandı;
-   doldurma süresi ve ağır değerleri için AK-015 açık. oyna.sh varsayılanı takım başına 4 (-teamSize).
+   doldurma süresi ve ağır değerleri için AK-015 açık.
+   4 mühimmat (Temel, Orta, Gelişmiş, Ağır) ve kaydırmalı seçici var; Orta/Gelişmiş mermi değerleri uydurma —
+   kullanıcıyla ayrıntılı mühimmat çalışması yapılacak (YGD'ye işlenecek). oyna.sh varsayılanı takım başına 4 (-teamSize).
    Depo: github.com/alitoksoy/knockheads (private); push yalnız kullanıcı isteyince.
    Bant hedefi karşılandı: 98 → 57 kbps (tek tick paketi + bit düzeyinde kodlama). Sıradaki önerilen iş: şarjör/mühimmat
    tipleri (önce YGD'ye gereksinim olarak, sonra prototipe).
