@@ -43,6 +43,25 @@ tools/oyna.sh
 - Göstergedeki "Gecikme": girdinin sunucuda uygulandığının bildirilmesine kadar geçen süre.
 - Loglar: `/tmp/knockheads-server.log`, `/tmp/knockheads-client.log`.
 
+## Telefonda oynamak (iPhone, dokunmatik)
+
+Gerekenler (bir kez): App Store'dan Xcode (bir kez açıp lisansı kabul et, iOS bileşenini indir) ve Unity Hub →
+Installs → 6000.6.12f1 → Add modules → **iOS Build Support**. Telefon ve Mac aynı Wi-Fi'de olmalı.
+
+1. Xcode projesini üret (Builds/iOS):
+   `Unity -batchmode -quit -projectPath unity -buildTarget iOS -executeMethod Knockheads.EditorTools.PrototypeBuilder.BuildIOS`
+   (iOS Simülatörü için `-iosSimulator` ekle; Builds/iOSSimulator).
+2. `unity/Builds/iOS/Unity-iPhone.xcodeproj` dosyasını Xcode'da aç, Signing & Capabilities'te kendi Apple
+   hesabını (Personal Team) seç, telefonu kabloyla bağlayıp Run. Ücretsiz hesapla uygulama 7 gün çalışır; telefonda
+   Ayarlar → Genel → VPN ve Aygıt Yönetimi'nden geliştiriciye güven.
+3. Mac'te sunucuyu başlat: `tools/sunucu.sh` (adresi yazar). Telefonda bağlantı ekranına bu adresi gir; ilk
+   açılışta "Yerel Ağ" iznini ver.
+
+Dokunmatik kontroller: ekranın sol kısmı yüzen hareket çubuğu (dokunduğun yer merkez), sağ kısmı sürükleyerek bakış
+yönü ve atış açısı, **ATEŞ** düğmesi (basılı tutarken sürüklersen nişan da döner), mühimmat seçicisini sağa sola
+kaydır ya da yandaki halkaya dokun, sağ üstteki düğme kamerayı değiştirir. Telefonda takip kamerasıyla başlar.
+Masaüstünde denemek için `tools/oyna.sh -touch` (fare tek parmak gibi davranır).
+
 ## Yerel Nakama
 
 ```bash

@@ -29,13 +29,16 @@ namespace Knockheads.Game
             if (mode != Current) Debug.Log($"[Client] kamera: {mode}");
             Current = mode;
             // Takip modunda fare imleci kilitlenir: fare yatay hareketi kafayı döndürür
-            Cursor.lockState = mode == Mode.Chase ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = mode != Mode.Chase;
+            // dokunmatikte imleç yok; masaüstü -touch denemesinde fare parmak yerine geçtiği için kilitlenmez
+            var lockCursor = mode == Mode.Chase && !TouchControls.Enabled;
+            Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !lockCursor;
         }
 
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.V)) Debug.Log("[Client] V tuşu");
+            if (TouchControls.ConsumeCameraToggle()) SetMode(Current == Mode.TopDown ? Mode.Chase : Mode.TopDown);
             if (Input.GetKeyDown(KeyCode.V)) SetMode(Current == Mode.TopDown ? Mode.Chase : Mode.TopDown);
         }
 

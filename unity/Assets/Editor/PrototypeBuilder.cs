@@ -103,6 +103,47 @@ namespace Knockheads.EditorTools
             if (s.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
 
+        /// <summary>
+        /// iPhone için Xcode projesi üretir (Builds/iOS). iOS Build Support modülü gerekir; komut satırında
+        /// <c>-buildTarget iOS</c> ile çağrılmalı. <c>-iosSimulator</c> verilirse iOS Simülatörü için derlenir,
+        /// <c>-team ABCDE12345</c> verilirse imza ekibi yazılır (yoksa Xcode'da seçilir).
+        /// </summary>
+        [MenuItem("Knockheads/iOS Xcode projesi")]
+        public static void BuildIOS()
+        {
+            var args = System.Environment.GetCommandLineArgs();
+            var simulator = System.Array.IndexOf(args, "-iosSimulator") >= 0;
+            var teamIdx = System.Array.IndexOf(args, "-team");
+
+            PlayerSettings.productName = "Knockheads";
+            PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.alitoksoy.knockheads");
+            PlayerSettings.bundleVersion = "0.1";
+            PlayerSettings.iOS.buildNumber = "1";
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.sdkVersion = simulator ? iOSSdkVersion.SimulatorSDK : iOSSdkVersion.DeviceSDK;
+            PlayerSettings.iOS.appleEnableAutomaticSigning = true;
+            if (teamIdx >= 0 && teamIdx + 1 < args.Length) PlayerSettings.iOS.appleDeveloperTeamID = args[teamIdx + 1];
+            PlayerSettings.iOS.requiresPersistentWiFi = true;
+            PlayerSettings.iOS.hideHomeButton = true;
+            // yalnız yatay
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = simulator ? "Builds/iOSSimulator" : "Builds/iOS",
+                target = BuildTarget.iOS,
+                options = BuildOptions.Development, // ağ simülatörü ve kayıtlar masaüstüyle aynı
+            });
+            var s = report.summary;
+            Debug.Log($"[Builder] iOS derlemesi {s.result} ({(simulator ? "simülatör" : "cihaz")}), {s.totalTime.TotalSeconds:0} sn");
+            if (s.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
         public static void BuildAll()
         {
             BuildScene();

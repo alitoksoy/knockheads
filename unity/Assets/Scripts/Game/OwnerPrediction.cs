@@ -101,7 +101,13 @@ namespace Knockheads.Game
 
         void Update()
         {
-            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            if (Human && TouchControls.Enabled)
+            {
+                // dokunmatik: sağ taraf sürüklemesi bakış yönünü ve açıyı iki kamera modunda da değiştirir
+                Yaw += TouchControls.ConsumeYaw();
+                Pitch = Mathf.Clamp(Pitch + TouchControls.ConsumePitch(), 0f, GameConfig.MaxAimPitch);
+            }
+            else if (CameraFollow.Current == CameraFollow.Mode.Chase)
             {
                 // Fare her karede okunur (fizik adımında okunursa hareket kaybolur)
                 if (Human)
@@ -112,7 +118,7 @@ namespace Knockheads.Game
                 else Yaw = Mathf.MoveTowardsAngle(Yaw, Quaternion.LookRotation(AimDirection).eulerAngles.y, 180f * Time.deltaTime);
             }
             else Yaw = Quaternion.LookRotation(AimDirection).eulerAngles.y; // moda geçince bakılan yönden başla
-            if (Human && CameraFollow.Current == CameraFollow.Mode.TopDown)
+            if (Human && !TouchControls.Enabled && CameraFollow.Current == CameraFollow.Mode.TopDown)
                 Pitch = Mathf.Clamp(Pitch + Input.mouseScrollDelta.y * 5f, 0f, GameConfig.MaxAimPitch);
 
             if (Human) UpdateWeaponSelection();
@@ -240,6 +246,13 @@ namespace Knockheads.Game
         {
             for (var i = 0; i < AmmoConfig.Count && i < 9; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SelectWeapon(i);
+            if (TouchControls.Enabled)
+            {
+                var cycle = TouchControls.ConsumeCycle();
+                if (cycle != 0) CycleWeapon(cycle > 0 ? 1 : -1);
+                var pick = TouchControls.ConsumeSelect();
+                if (pick >= 0) SelectWeapon(pick);
+            }
             if (Input.GetKeyDown(KeyCode.Q)) CycleWeapon(-1);
             if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) CycleWeapon(1);
             if (CameraFollow.Current == CameraFollow.Mode.Chase && Mathf.Abs(Input.mouseScrollDelta.y) > 0.1f)
@@ -247,7 +260,7 @@ namespace Knockheads.Game
             if (!CanUse(SelectedWeapon)) SelectedWeapon = AmmoConfig.Basic;
         }
 
-        static bool FirePressed => Input.GetMouseButton(0) && !Knockheads.Net.ClientHud.PointerOverHud;
+        static bool FirePressed => Input.GetMouseButton(0) && !Knockheads.Net.ClientHud.PointerOverHud && !TouchControls.Enabled;
 
         /// <summary>Klavye (WASD / ok tuşları) ve fare: sol tık seçili mühimmatla ateş. Kamera sabit yönde baktığı için eksenler dünya eksenidir.</summary>
         InputFrame ReadHuman()
@@ -257,6 +270,20 @@ namespace Knockheads.Game
             if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.y -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
+
+            if (TouchControls.Enabled)
+            {
+                // sanal çubuk: takip kamerasında kameraya göre, yukarıdan görünümde ekrana (dünya eksenlerine) göre
+                move = Vector2.ClampMagnitude(move + TouchControls.Move, 1f);
+                var yawQ = Quaternion.Euler(0f, Yaw, 0f);
+                if (CameraFollow.Current == CameraFollow.Mode.Chase)
+                {
+                    var w = yawQ * new Vector3(move.x, 0f, move.y);
+                    move = new Vector2(w.x, w.z);
+                }
+                AimDirection = yawQ * Vector3.forward;
+                return InputFrame.Create(move, AimDirection, TouchControls.FireHeld, SelectedWeapon, Pitch);
+            }
 
             if (CameraFollow.Current == CameraFollow.Mode.Chase)
             {

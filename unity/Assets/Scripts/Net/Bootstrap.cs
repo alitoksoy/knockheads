@@ -52,7 +52,12 @@ namespace Knockheads.Net
             var graphical = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
             if (!isServer && !isClient)
             {
-                if (graphical && !Application.isEditor) { _menu = true; _play = true; } // bağlantı ekranı
+                if (graphical && !Application.isEditor) // bağlantı ekranı; son kullanılan sunucu hatırlanır
+                {
+                    _menu = true;
+                    _play = true;
+                    _menuIp = PlayerPrefs.GetString("server", _menuIp);
+                }
                 return;
             }
 
@@ -125,10 +130,15 @@ namespace Knockheads.Net
             if (graphical)
             {
                 OwnerPrediction.Human = !HasArg("-autopilot");
+                // Telefonda dokunmatik; masaüstünde -touch ile fare tek parmak gibi denenir
+                TouchControls.Enabled = Application.isMobilePlatform || HasArg("-touch");
+                if (TouchControls.Enabled && GetComponent<TouchControls>() == null) gameObject.AddComponent<TouchControls>();
+                if (Application.isMobilePlatform) Application.targetFrameRate = 60;
                 OwnerPrediction.SelectedWeapon = Mathf.Clamp(IntArg("-weapon", 1) - 1, 0, AmmoConfig.Count - 1); // test için başlangıç seçimi (1 = temel)
                 var cam = Camera.main;
                 if (cam != null && cam.GetComponent<CameraFollow>() == null) cam.gameObject.AddComponent<CameraFollow>();
-                CameraFollow.SetMode(StringArg("-camera", "") == "chase" ? CameraFollow.Mode.Chase : CameraFollow.Mode.TopDown);
+                var camArg = StringArg("-camera", Application.isMobilePlatform ? "chase" : "");
+                CameraFollow.SetMode(camArg == "chase" ? CameraFollow.Mode.Chase : CameraFollow.Mode.TopDown);
                 if (GetComponent<ClientHud>() == null) gameObject.AddComponent<ClientHud>().Nm = _nm;
             }
 
@@ -149,19 +159,27 @@ namespace Knockheads.Net
             if (!_menu) return;
             var scale = Screen.height / 720f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            var x = Screen.width / scale / 2f - 170f;
-            GUI.Box(new Rect(x - 20, 200, 380, 250), "Knockheads — prototip");
-            GUI.Label(new Rect(x, 240, 80, 24), "Sunucu");
-            _menuIp = GUI.TextField(new Rect(x + 80, 240, 180, 24), _menuIp);
-            _menuPort = GUI.TextField(new Rect(x + 270, 240, 70, 24), _menuPort);
-            if (GUI.Button(new Rect(x, 280, 340, 40), "Bağlan ve oyna") && ushort.TryParse(_menuPort, out var port))
+            var big = new GUIStyle(GUI.skin.textField) { fontSize = 26, alignment = TextAnchor.MiddleLeft };
+            var btn = new GUIStyle(GUI.skin.button) { fontSize = 26 };
+            var label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
+            var x = Screen.width / scale / 2f - 240f;
+            GUI.Box(new Rect(x - 20, 140, 520, 400), "");
+            GUI.Label(new Rect(x, 150, 480, 40), "Knockheads — prototip", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
+            GUI.Label(new Rect(x, 210, 100, 50), "Sunucu", label);
+            _menuIp = GUI.TextField(new Rect(x + 100, 205, 250, 56), _menuIp, big);
+            _menuPort = GUI.TextField(new Rect(x + 360, 205, 120, 56), _menuPort, big);
+            if (GUI.Button(new Rect(x, 280, 480, 70), "Bağlan ve oyna", btn) && ushort.TryParse(_menuPort, out var port))
             {
                 _menu = false;
                 _status = "Bağlanıyor…";
+                PlayerPrefs.SetString("server", _menuIp.Trim());
+                PlayerPrefs.Save();
                 StartClientMode(_menuIp.Trim(), port, IntArg("-tick", 30));
             }
-            GUI.Label(new Rect(x, 330, 340, 110),
-                "WASD / oklar: hareket\nFare: nişan, sol tık: ateş, sağ tık: ağır mermi\nEsc: çık\n" + _status);
+            GUI.Label(new Rect(x, 365, 480, 170),
+                (Application.isMobilePlatform
+                    ? "Sol: hareket   Sağ: sürükleyerek bakış ve açı\nATEŞ düğmesi   Seçiciyi kaydır: mühimmat\n"
+                    : "WASD: hareket   Fare: nişan   Sol tık: ateş\nQ / E / 1–4: mühimmat   V: kamera   Esc: çık\n") + _status, label);
         }
 
         void Update() => NetClock.Sync(_nm);

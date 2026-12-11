@@ -24,8 +24,24 @@ namespace Knockheads.Net
             Styles();
             var scale = Screen.height / 720f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
-            var w = Screen.width / scale;
+            // çentikli telefonlarda güvenli alan: gösterge yanlardan içeri alınır
+            var safe = Screen.safeArea;
+            _insetLeft = safe.xMin / scale;
+            var insetRight = (Screen.width - safe.xMax) / scale;
+            var w = Screen.width / scale - _insetLeft - insetRight;
+            TouchControls.GuiWidth = Screen.width / scale;
+            GUI.BeginGroup(new Rect(_insetLeft, 0f, w, 720f));
+            DrawHud(w, scale);
+            GUI.EndGroup();
+        }
 
+        float _insetLeft;
+
+        /// <summary>Gösterge koordinatındaki dikdörtgeni ekran (grup dışı) gösterge koordinatına çevirir.</summary>
+        Rect Outer(Rect r) => new(r.x + _insetLeft, r.y, r.width, r.height);
+
+        void DrawHud(float w, float scale)
+        {
             Head own = null;
             int score0 = 0, score1 = 0;
             foreach (var h in Head.All)
@@ -73,10 +89,13 @@ namespace Knockheads.Net
             }
             else _deadSince = -1;
 
+            if (TouchControls.Enabled) DrawTouchControls(w);
+
             // Gecikme: girdinin sunucuda uygulandığının bildirilmesine kadar geçen süre (RTT + kuyruk + 1 fizik adımı).
             // Transport'un istemci RTT değeri prototipte tutarsız çıktığı için gösterilmiyor.
             GUI.Label(new Rect(16, 680, w - 32, 24),
                 $"Gecikme {OwnerPrediction.LastAckMs:0} ms   Düzeltme %{OwnerPrediction.CorrectionPercent:0.0}   FPS {_fps:0}", _small);
+            if (!TouchControls.Enabled)
             GUI.Label(new Rect(16, 656, w - 32, 24),
                 CameraFollow.Current == CameraFollow.Mode.Chase
                     ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Tekerlek / Q-E / sağ tık / 1-4: mühimmat   V: yukarıdan   Esc: çık"
@@ -122,8 +141,10 @@ namespace Knockheads.Net
             var shift = _slide * spacing;
 
             var area = new Rect(cx - spacing - smallR - 10f, cy - bigR - 14f, spacing * 2 + smallR * 2 + 20f, baseY - (cy - bigR - 14f));
+            TouchControls.SelectorArea = Outer(area);
+            TouchControls.SelectorTargets.Clear();
             Fill(area, new Color(0f, 0f, 0f, 0.35f));
-            _hotRects.Add(new Rect(area.x * scale, area.y * scale, area.width * scale, area.height * scale));
+            _hotRects.Add(new Rect(Outer(area).x * scale, area.y * scale, area.width * scale, area.height * scale));
 
             // yanlar: önceki ve sonraki tür (n > 2 ise ikisi de farklı)
             for (var side = -1; side <= 1; side += 2)
@@ -137,7 +158,8 @@ namespace Knockheads.Net
                 GUI.Label(new Rect(c.x - 45f, c.y + smallR + 4f, 90f, 18f), AmmoConfig.Types[t].Name, _smallCenter);
                 GUI.color = Color.white;
                 var hit = new Rect(c.x - smallR - 6f, c.y - smallR - 6f, smallR * 2 + 12f, smallR * 2 + 30f);
-                if (usable && pred != null && !_dragMoved && GUI.Button(hit, GUIContent.none, GUIStyle.none)) pred.SelectWeapon(t);
+                if (usable) TouchControls.SelectorTargets.Add((Outer(hit), t));
+                if (!TouchControls.Enabled && usable && pred != null && !_dragMoved && GUI.Button(hit, GUIContent.none, GUIStyle.none)) pred.SelectWeapon(t);
             }
 
             // orta: seçili tür
@@ -156,7 +178,7 @@ namespace Knockheads.Net
 
             // sürükleyerek kaydırma (imleç serbestken; takip kamerasında imleç kilitli, tekerlek/tuş kullanılır)
             var e = Event.current;
-            if (Cursor.lockState != CursorLockMode.Locked && pred != null)
+            if (!TouchControls.Enabled && Cursor.lockState != CursorLockMode.Locked && pred != null)
             {
                 if (e.type == EventType.MouseDown && e.button == 0 && area.Contains(e.mousePosition))
                 { _dragging = true; _dragMoved = false; _dragStartX = e.mousePosition.x; }
@@ -180,6 +202,47 @@ namespace Knockheads.Net
             if (Cursor.lockState != CursorLockMode.Locked)
                 foreach (var r in _hotRects) if (r.Contains(guiMouse)) { over = true; break; }
             PointerOverHud = over;
+        }
+
+        /// <summary>Dokunmatik kontrollerin görünümü; yerleri TouchControls'a bildirilir.</summary>
+        void DrawTouchControls(float w)
+        {
+            // ateş düğmesi: mühimmat seçicinin üstünde, sağ başparmağın altında
+            var fire = new Vector2(w - 130f, 430f);
+            const float fireR = 58f;
+            TouchControls.FireCenter = new Vector2(fire.x + _insetLeft, fire.y);
+            TouchControls.FireRadius = fireR + 10f; // parmak için biraz geniş
+            var held = TouchControls.FireHeld;
+            Disc(fire, fireR, held ? new Color(1f, 0.45f, 0.3f, 0.85f) : new Color(0f, 0f, 0f, 0.45f));
+            Ring(fire, fireR - 4f, 4f, 1, 1, new Color(1f, 1f, 1f, held ? 1f : 0.7f), 0f);
+            GUI.Label(new Rect(fire.x - fireR, fire.y - 16f, fireR * 2, 32f), "ATEŞ", _smallCenterDark);
+
+            // kamera düğmesi: sağ üst
+            var cam = new Rect(w - 130f, 16f, 114f, 36f);
+            TouchControls.CameraButton = Outer(cam);
+            Fill(cam, new Color(0f, 0f, 0f, 0.45f));
+            GUI.Label(cam, CameraFollow.Current == CameraFollow.Mode.Chase ? "Yukarıdan" : "Takip", _smallCenterDark);
+
+            // sanal çubuk: dokunulunca dokunulan yerde, değilse sol altta soluk ipucu
+            const float r = TouchControls.JoystickRadius;
+            if (TouchControls.JoystickActive)
+            {
+                var o = TouchControls.JoystickOrigin - new Vector2(_insetLeft, 0f);
+                var k = TouchControls.JoystickKnob - new Vector2(_insetLeft, 0f);
+                Disc(o, r, new Color(0f, 0f, 0f, 0.3f));
+                Ring(o, r, 3f, 1, 1, new Color(1f, 1f, 1f, 0.5f), 0f);
+                Disc(k, 30f, new Color(1f, 1f, 1f, 0.75f));
+            }
+            else
+            {
+                var hint = new Vector2(150f, 540f);
+                Ring(hint, r, 3f, 1, 1, new Color(1f, 1f, 1f, 0.25f), 0f);
+                Disc(hint, 26f, new Color(1f, 1f, 1f, 0.2f));
+                GUI.color = new Color(1f, 1f, 1f, 0.5f);
+                GUI.Label(new Rect(hint.x - 100f, hint.y + r + 6f, 200f, 20f), "hareket", _smallCenter);
+                GUI.Label(new Rect(w * 0.6f - 150f, 640f, 300f, 20f), "sürükle: bakış ve açı", _smallCenter);
+                GUI.color = Color.white;
+            }
         }
 
         /// <summary>Bir mühimmatın şarjör halkası: dolu dilimler ve ortada kalan atış; doldururken sarı yay ve kalan saniye.</summary>

@@ -370,6 +370,18 @@ kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atı
 aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her
 adımda istek sayılır). Mermi sapması değişmedi (ort. 0,51 m).
 
+## Mobil kontroller (11.12.2026)
+
+`TouchControls`: her parmağa dokunduğu yere göre görev verilir — sol kısım yüzen sanal çubuk (yarıçap 70),
+ATEŞ düğmesi (basılıyken sürükleme nişanı da döndürür), mühimmat seçicisi (36 px kaydırma = bir tür; yandaki
+halkaya dokunma o tür), kamera düğmesi, sağ kısmın geri kalanı bakış (0,35°/px) ve atış açısı (0,2°/px).
+Dokunuşların fare tıkı sayılması kapatıldı (ateş yalnız düğmeden). Gösterge çentikli ekranlar için güvenli alanın
+içine çizilir. Telefonda takip kamerası ve 60 FPS; bağlantı ekranı büyütüldü, son sunucu adresi hatırlanır.
+iOS: `PrototypeBuilder.BuildIOS` (yalnız yatay, iOS 15+, yerel ağ izni açıklaması), `tools/sunucu.sh`.
+Doğrulama: masaüstünde `-touch` ile gösterge ekran görüntüsü; yerel ağ adresinden (Wi-Fi IP) bağlantı ve
+oyun koşusu (bağlantı 0,4 sn, tahmin hatası ort. 1,8 cm). Telefonda ve simülatörde henüz denenmedi
+(Xcode ve Unity iOS modülü kurulu değil).
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin
