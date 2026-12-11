@@ -1,0 +1,15 @@
+[Summary] samples=13 cpu_avg=10.0% cpu_max=13.3% frame_ms_avg=33.6 frame_ms_max=99.1 kbps_per_client_avg=57.2 kbps_per_client_max=63.9 projectiles_max=82 kills=57
+[InputSummary] applied=6022 starved=660 dropped=0 queue_avg=1.90
+[Bandwidth] kbps/istemci yük=48.4 başlık=0.7 kafalar=16.7 sahip=3.1 atış=6.7 sekme=19.9 bitiş=1.5 paket_ort=202B ertelenen_olay=0
+[ClientSummary] connect_attempts=1 connect_s=0.71 rtt_ms=700 snap_loss=3.4% arrival_ms=34.5 arrival_jitter_ms=8.7 underrun=0.1% proj_rebuilt=38 proj_corrections=5703 proj_err_avg_m=0.58 proj_err_max_m=7.92
+[ClientDiag] err_by_kind(n/avg/max) head=840/0.49/5.0 obstacle=2414/0.73/7.9 projectile=2224/0.43/6.8 drift=225/0.74/5.4 after_loss=34/0.25 big_errors(>5m)=21 late(>1 adım)=27/142ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1611 states=1545 ack_ms_avg=278 ack_ms_max=318 err_m_avg=0.023 err_m_p95=0.087 err_m_max=1.04 corrections=71 (4.6%) corr_m_avg=1.08 over_1m=1 kbps_up=9.6
+[ClientSummary] connect_attempts=1 connect_s=0.72 rtt_ms=233 snap_loss=2.9% arrival_ms=34.3 arrival_jitter_ms=8.4 underrun=0.2% proj_rebuilt=38 proj_corrections=5702 proj_err_avg_m=0.54 proj_err_max_m=9.20
+[ClientDiag] err_by_kind(n/avg/max) head=837/0.46/1.7 obstacle=2411/0.67/9.2 projectile=2228/0.40/6.4 drift=226/0.70/2.2 after_loss=34/0.61 big_errors(>5m)=3 late(>1 adım)=0/0ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1322 states=1252 ack_ms_avg=265 ack_ms_max=289 err_m_avg=0.027 err_m_p95=0.098 err_m_max=1.49 corrections=61 (4.9%) corr_m_avg=1.15 over_1m=2 kbps_up=7.9
+[ClientSummary] connect_attempts=1 connect_s=0.80 rtt_ms=233 snap_loss=3.7% arrival_ms=34.6 arrival_jitter_ms=8.8 underrun=0.2% proj_rebuilt=38 proj_corrections=5687 proj_err_avg_m=0.54 proj_err_max_m=11.09
+[ClientDiag] err_by_kind(n/avg/max) head=834/0.48/7.4 obstacle=2409/0.67/7.1 projectile=2219/0.41/11.1 drift=225/0.70/2.2 after_loss=35/0.51 big_errors(>5m)=7 late(>1 adım)=42/261ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1623 states=1547 ack_ms_avg=263 ack_ms_max=289 err_m_avg=0.026 err_m_p95=0.099 err_m_max=1.19 corrections=75 (4.8%) corr_m_avg=1.05 over_1m=1 kbps_up=9.7
+[ClientSummary] connect_attempts=1 connect_s=0.72 rtt_ms=233 snap_loss=3.6% arrival_ms=34.5 arrival_jitter_ms=8.7 underrun=0.2% proj_rebuilt=36 proj_corrections=5703 proj_err_avg_m=0.59 proj_err_max_m=42.17
+[ClientDiag] err_by_kind(n/avg/max) head=836/0.54/42.2 obstacle=2412/0.73/39.1 projectile=2229/0.44/25.8 drift=226/0.71/2.2 after_loss=38/3.59 big_errors(>5m)=31 late(>1 adım)=30/177ms client_contacts projectile=0 obstacle=0
+[PredictionSummary] inputs=1474 states=1395 ack_ms_avg=263 ack_ms_max=307 err_m_avg=0.030 err_m_p95=0.134 err_m_max=1.81 corrections=96 (6.9%) corr_m_avg=0.97 over_1m=1 kbps_up=8.8

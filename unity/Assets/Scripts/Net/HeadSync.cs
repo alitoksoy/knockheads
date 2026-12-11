@@ -10,11 +10,12 @@ namespace Knockheads.Net
     /// Sunucudan her istemciye, her tick'te tek, sıkıştırılmış ve güvenilmez bir mesaj (TAK-003 optimizasyon 2, bant iyileştirmesi):
     /// <code>
     /// [ushort tick]
-    /// [byte n] n × kafa: [byte slot][short x,y,z cm]           — yalnız hareket edenler, her 10 tick'te hepsi
-    /// [byte var]  varsa sahip durumu: [ushort girdi sırası][short x,y,z cm][short vx,vy,vz cm/sn][byte canlı]
-    /// [byte m] m × mermi olayı: [byte tür|ağır|çarpma türü][ushort id][short zaman ms (tick'e göre)] + türe göre:
-    ///     atış:  [byte atıcı slot][short x,y,z cm][short vx,vy,vz cm/sn]
-    ///     sekme: [byte sıra][short x,y,z cm][short vx,vy,vz cm/sn]
+    /// [byte n] n × kafa (bit düzeyinde): slot 5 | x 13 | z 13 (cm, ±40,95 m) | zeminde mi 1 [+ y 16 cm]
+    ///          — yalnız hareket edenler, her 10 tick'te hepsi; zemindeki kafa 4 bayt
+    /// [byte var]  varsa sahip durumu (bit): sıra 16 | konum 3×14 cm | hız 3×11 (5 cm/sn) | canlı 1
+    /// [byte m] m × mermi olayı (bit): tür 2 | ağır 1 | çarpma türü 2 | id 16 | zaman 8 (2 ms, tick'e göre) + türe göre:
+    ///     atış:  atıcı slot 8 | konum 3×14 cm (±81,9 m) | hız 3×11 (5 cm/sn, ±51 m/sn)   → 14 bayt
+    ///     sekme: sıra 8 | konum | hız                                                     → 14 bayt
     ///     bitiş: (yok)  — yalnız sekme sınırıyla biten mermi; ömrü dolanı istemci kendisi siler
     /// </code>
     /// Mermi olayları art arda iki pakette gönderilir: tek paket kaybı anında telafi edilir, garantili teslimin
@@ -26,6 +27,9 @@ namespace Knockheads.Net
         const string MessageName = "kh.tick";
         const int KeyframeEvery = 10;
         const float CmPerMeter = 100f;
+        const float VelUnitsPerMps = 20f;  // 5 cm/sn
+        const int GroundYCm = 50;          // zemindeki kafanın merkez yüksekliği; bu değer gönderilmez
+        const int TimeUnitMs = 2;
         const float TeleportDistance = 5f;
         const int MaxPacketBytes = 1100; // UTP güvenilmez yük sınırının altında; artan olaylar sonraki tick'e kalır
 
@@ -48,7 +52,7 @@ namespace Knockheads.Net
             public bool Heavy;
             public ushort Id;
             public double Time;
-            public Vector3Int Pos, Vel;
+            public Vector3Int Pos, Vel; // Pos cm, Vel 5 cm/sn birimi
         }
 
         static HeadSync _serverInstance;
@@ -59,14 +63,14 @@ namespace Knockheads.Net
             _serverInstance?._pending.Add(new ProjectileEvent
             {
                 Type = EventFire, Id = id, ShooterSlot = (byte)shooterSlot, Heavy = heavy, Time = time,
-                Pos = Quantize(pos), Vel = Quantize(vel),
+                Pos = Quantize(pos), Vel = QuantizeVel(vel),
             });
 
         public static void QueueBounce(ushort id, byte kind, byte seq, bool heavy, Vector3 pos, Vector3 vel, double time) =>
             _serverInstance?._pending.Add(new ProjectileEvent
             {
                 Type = EventBounce, Id = id, Kind = kind, Seq = seq, Heavy = heavy, Time = time,
-                Pos = Quantize(pos), Vel = Quantize(vel),
+                Pos = Quantize(pos), Vel = QuantizeVel(vel),
             });
 
         public static void QueueEnd(ushort id, double time) =>
@@ -163,7 +167,7 @@ namespace Knockheads.Net
             }
 
             // Olaylar: geçen tick'tekilerin ikinci kopyası + yeniler (bütçe aşılırsa yeniler sonraki tick'e kalır)
-            var headBytes = 3 + _headsThisTick.Count * 7;
+            var headBytes = 3 + _headsThisTick.Count * 6;
             var budget = MaxPacketBytes - headBytes - 16 - 1;
             _sendThisTick.Clear();
             var used = 0;
@@ -183,10 +187,18 @@ namespace Knockheads.Net
 
                 var start = writer.Position;
                 writer.WriteValueSafe((byte)_headsThisTick.Count);
-                foreach (var (slot, q) in _headsThisTick)
                 {
-                    writer.WriteValueSafe(slot);
-                    WriteVec(writer, q);
+                    var bw = writer.EnterBitwiseContext();
+                    foreach (var (slot, q) in _headsThisTick)
+                    {
+                        var ground = q.y == GroundYCm;
+                        Bits(ref bw, slot, 5);
+                        Signed(ref bw, q.x, 13);
+                        Signed(ref bw, q.z, 13);
+                        Bits(ref bw, ground ? 1u : 0u, 1);
+                        if (!ground) Signed(ref bw, q.y, 16);
+                    }
+                    bw.Dispose();
                 }
                 _bytesHeads += writer.Position - start;
 
@@ -195,34 +207,42 @@ namespace Knockheads.Net
                 writer.WriteValueSafe((byte)(own != null ? 1 : 0));
                 if (own != null)
                 {
-                    writer.WriteValueSafe((ushort)own.LastAppliedSeq);
-                    WriteVec(writer, Quantize(own.transform.position));
-                    WriteVec(writer, Quantize(own.Velocity));
-                    writer.WriteValueSafe((byte)(own.Alive.Value ? 1 : 0));
+                    var bw = writer.EnterBitwiseContext();
+                    Bits(ref bw, own.LastAppliedSeq & 0xFFFF, 16);
+                    WritePos(ref bw, Quantize(own.transform.position));
+                    WriteVel(ref bw, QuantizeVel(own.Velocity));
+                    Bits(ref bw, own.Alive.Value ? 1u : 0u, 1);
+                    bw.Dispose();
                 }
                 _bytesOwner += writer.Position - start;
 
                 writer.WriteValueSafe((byte)_sendThisTick.Count);
                 _bytesHeader += 1;
+                start = writer.Position;
+                {
+                    var bw = writer.EnterBitwiseContext();
+                    foreach (var e in _sendThisTick)
+                    {
+                        Bits(ref bw, e.Type, 2);
+                        Bits(ref bw, e.Heavy ? 1u : 0u, 1);
+                        Bits(ref bw, e.Kind, 2);
+                        Bits(ref bw, e.Id, 16);
+                        Signed(ref bw, (int)System.Math.Round((e.Time - tickTime) * 1000 / TimeUnitMs), 8);
+                        if (e.Type == EventEnd) continue;
+                        Bits(ref bw, e.Type == EventFire ? e.ShooterSlot : e.Seq, 8);
+                        WritePos(ref bw, e.Pos);
+                        WriteVel(ref bw, e.Vel);
+                    }
+                    bw.Dispose();
+                }
+                // tür başına pay: bit düzeyinde iç içe olduğu için olay boyutundan hesaplanır
                 foreach (var e in _sendThisTick)
                 {
-                    start = writer.Position;
-                    writer.WriteValueSafe((byte)(e.Type | (e.Heavy ? 4 : 0) | (e.Kind << 3)));
-                    writer.WriteValueSafe(e.Id);
-                    var offsetMs = System.Math.Clamp((int)System.Math.Round((e.Time - tickTime) * 1000), short.MinValue, short.MaxValue);
-                    writer.WriteValueSafe((short)offsetMs);
-                    if (e.Type == EventFire) writer.WriteValueSafe(e.ShooterSlot);
-                    else if (e.Type == EventBounce) writer.WriteValueSafe(e.Seq);
-                    if (e.Type != EventEnd)
-                    {
-                        WriteVec(writer, e.Pos);
-                        WriteVec(writer, e.Vel);
-                    }
-                    var size = writer.Position - start;
-                    if (e.Type == EventFire) _bytesFire += size;
-                    else if (e.Type == EventBounce) _bytesBounce += size;
-                    else _bytesEnd += size;
+                    if (e.Type == EventFire) _bytesFire += 14;
+                    else if (e.Type == EventBounce) _bytesBounce += 14;
+                    else _bytesEnd += 4;
                 }
+                _bytesHeader += writer.Position - start - EventsBytes(_sendThisTick); // hizalama artığı
 
                 LastPacketBytes = writer.Position;
                 _packets++;
@@ -231,28 +251,67 @@ namespace Knockheads.Net
             _clientSeconds += clients.Count * _sendInterval;
         }
 
-        static int EventSize(ProjectileEvent e) => e.Type == EventEnd ? 5 : 18;
+        static int EventsBytes(List<ProjectileEvent> events)
+        {
+            var n = 0;
+            foreach (var e in events) n += EventSize(e);
+            return n;
+        }
+
+        // --- bit düzeyinde kodlama ---
+
+        static void Bits(ref BitWriter bw, uint value, int bits)
+        {
+            bw.TryBeginWriteBits(bits);
+            bw.WriteBits(value, (uint)bits);
+        }
+
+        /// <summary>İşaretli değer: aralığa kırpılır, ötelenerek yazılır.</summary>
+        static void Signed(ref BitWriter bw, int value, int bits)
+        {
+            var half = 1 << (bits - 1);
+            Bits(ref bw, (uint)(System.Math.Clamp(value, -half, half - 1) + half), bits);
+        }
+
+        static void WritePos(ref BitWriter bw, Vector3Int cm)
+        {
+            Signed(ref bw, cm.x, 14);
+            Signed(ref bw, cm.y, 14);
+            Signed(ref bw, cm.z, 14);
+        }
+
+        static void WriteVel(ref BitWriter bw, Vector3Int units)
+        {
+            Signed(ref bw, units.x, 11);
+            Signed(ref bw, units.y, 11);
+            Signed(ref bw, units.z, 11);
+        }
+
+        static uint ReadBits(ref BitReader br, int bits)
+        {
+            br.TryBeginReadBits((uint)bits);
+            br.ReadBits(out ulong v, (uint)bits);
+            return (uint)v;
+        }
+
+        static int ReadSigned(ref BitReader br, int bits) => (int)ReadBits(ref br, bits) - (1 << (bits - 1));
+
+        static Vector3 ReadPos(ref BitReader br) =>
+            new Vector3(ReadSigned(ref br, 14), ReadSigned(ref br, 14), ReadSigned(ref br, 14)) / CmPerMeter;
+
+        static Vector3 ReadVel(ref BitReader br) =>
+            new Vector3(ReadSigned(ref br, 11), ReadSigned(ref br, 11), ReadSigned(ref br, 11)) / VelUnitsPerMps;
+
+        static Vector3Int QuantizeVel(Vector3 v) => new(
+            Mathf.RoundToInt(v.x * VelUnitsPerMps), Mathf.RoundToInt(v.y * VelUnitsPerMps), Mathf.RoundToInt(v.z * VelUnitsPerMps));
+
+        static int EventSize(ProjectileEvent e) => e.Type == EventEnd ? 4 : 14;
 
         Head OwnedHead(ulong clientId)
         {
             foreach (var h in Match.Heads)
                 if (!h.IsOwnedByServer && h.OwnerClientId == clientId) return h;
             return null;
-        }
-
-        static void WriteVec(FastBufferWriter w, Vector3Int q)
-        {
-            w.WriteValueSafe((short)q.x);
-            w.WriteValueSafe((short)q.y);
-            w.WriteValueSafe((short)q.z);
-        }
-
-        static Vector3 ReadVec(FastBufferReader r)
-        {
-            r.ReadValueSafe(out short x);
-            r.ReadValueSafe(out short y);
-            r.ReadValueSafe(out short z);
-            return new Vector3(x, y, z) / CmPerMeter;
         }
 
         static Vector3Int Quantize(Vector3 p) => new(
@@ -294,11 +353,21 @@ namespace Knockheads.Net
             var t = fullTick * _sendInterval;
 
             reader.ReadValueSafe(out byte count);
-            for (var i = 0; i < count; i++)
+            var heads = new (byte slot, Vector3 p)[count];
             {
-                reader.ReadValueSafe(out byte slot);
-                var p = ReadVec(reader);
-
+                var br = reader.EnterBitwiseContext();
+                for (var i = 0; i < count; i++)
+                {
+                    var slot = (byte)ReadBits(ref br, 5);
+                    var x = ReadSigned(ref br, 13);
+                    var z = ReadSigned(ref br, 13);
+                    var y = ReadBits(ref br, 1) == 1 ? GroundYCm : ReadSigned(ref br, 16);
+                    heads[i] = (slot, new Vector3(x, y, z) / CmPerMeter);
+                }
+                br.Dispose();
+            }
+            foreach (var (slot, p) in heads)
+            {
                 if (!_buffers.TryGetValue(slot, out var buf)) _buffers[slot] = buf = new List<(double, Vector3)>(8);
                 if (buf.Count > 0)
                 {
@@ -316,10 +385,17 @@ namespace Knockheads.Net
             reader.ReadValueSafe(out byte hasOwner);
             if (hasOwner != 0)
             {
-                reader.ReadValueSafe(out ushort seq16);
-                var pos = ReadVec(reader);
-                var vel = ReadVec(reader);
-                reader.ReadValueSafe(out byte alive);
+                uint seq16;
+                Vector3 pos, vel;
+                bool alive;
+                {
+                    var br = reader.EnterBitwiseContext();
+                    seq16 = ReadBits(ref br, 16);
+                    pos = ReadPos(ref br);
+                    vel = ReadVel(ref br);
+                    alive = ReadBits(ref br, 1) == 1;
+                    br.Dispose();
+                }
                 OwnerPrediction pred = null;
                 foreach (var h in Head.All)
                     if (h.IsOwner && h.TryGetComponent(out pred)) break;
@@ -327,50 +403,52 @@ namespace Knockheads.Net
                 {
                     // 16 bitlik sırayı istemcinin son gönderdiği sıra çevresinde aç (sunucu ondan ileride olamaz)
                     var cur = pred.CurrentSeq;
-                    var full = cur - (ushort)((ushort)cur - seq16);
-                    pred.OnServerState(full, pos, vel, alive != 0);
+                    var full = cur - (ushort)((ushort)cur - (ushort)seq16);
+                    pred.OnServerState(full, pos, vel, alive);
                 }
             }
 
             reader.ReadValueSafe(out byte events);
-            for (var i = 0; i < events; i++)
             {
-                reader.ReadValueSafe(out byte head);
-                reader.ReadValueSafe(out ushort id);
-                reader.ReadValueSafe(out short offsetMs);
-                var type = (byte)(head & 3);
-                var heavy = (head & 4) != 0;
-                var kind = (byte)((head >> 3) & 3);
-                var time = t + offsetMs / 1000.0;
-
-                if (type == EventEnd)
+                var br = reader.EnterBitwiseContext();
+                for (var i = 0; i < events; i++)
                 {
-                    if (Projectile.Active.TryGetValue(id, out var ended)) ended.QueueEnd(time);
-                    _ended[id] = Time.time;
-                    continue;
-                }
+                    var type = (byte)ReadBits(ref br, 2);
+                    var heavy = ReadBits(ref br, 1) == 1;
+                    var kind = (byte)ReadBits(ref br, 2);
+                    var id = (ushort)ReadBits(ref br, 16);
+                    var time = t + ReadSigned(ref br, 8) * TimeUnitMs / 1000.0;
 
-                reader.ReadValueSafe(out byte extra);
-                var pos = ReadVec(reader);
-                var vel = ReadVec(reader);
-
-                if (type == EventFire)
-                {
-                    if (_seenFire.ContainsKey(id) || _ended.ContainsKey(id)) continue; // ikinci kopya
-                    _seenFire[id] = Time.time;
-                    Launch(id, Head.BySlot(extra), pos, vel, heavy, time);
-                }
-                else
-                {
-                    if (Projectile.Active.TryGetValue(id, out var p)) p.QueueCorrection(time, pos, vel, kind, extra);
-                    else if (!_ended.ContainsKey(id) && !_seenFire.ContainsKey(id))
+                    if (type == EventEnd)
                     {
-                        // Atış olayının iki kopyası da kayboldu: mermiyi bu sekmeden kur
+                        if (Projectile.Active.TryGetValue(id, out var ended)) ended.QueueEnd(time);
+                        _ended[id] = Time.time;
+                        continue;
+                    }
+
+                    var extra = (byte)ReadBits(ref br, 8);
+                    var pos = ReadPos(ref br);
+                    var vel = ReadVel(ref br);
+
+                    if (type == EventFire)
+                    {
+                        if (_seenFire.ContainsKey(id) || _ended.ContainsKey(id)) continue; // ikinci kopya
                         _seenFire[id] = Time.time;
-                        RebuiltFromBounce++;
-                        Launch(id, null, pos, vel, heavy, time);
+                        Launch(id, Head.BySlot(extra), pos, vel, heavy, time);
+                    }
+                    else
+                    {
+                        if (Projectile.Active.TryGetValue(id, out var p)) p.QueueCorrection(time, pos, vel, kind, extra);
+                        else if (!_ended.ContainsKey(id) && !_seenFire.ContainsKey(id))
+                        {
+                            // Atış olayının iki kopyası da kayboldu: mermiyi bu sekmeden kur
+                            _seenFire[id] = Time.time;
+                            RebuiltFromBounce++;
+                            Launch(id, null, pos, vel, heavy, time);
+                        }
                     }
                 }
+                br.Dispose();
             }
 
             if (Time.time >= _nextCleanup)

@@ -300,6 +300,27 @@ ağ değişkenleri. Ortalama paket 278 bayt; bütçe aşımı (olay ertelemesi) 
 Sıradaki kodlama adımları: kafa konumlarını son tam konuma göre fark olarak göndermek (tahmini −10 kbps),
 olay zamanını 1 bayta indirmek ve sekme olayında konumu çarpma noktasına göre daha kısa kodlamak.
 
+## Bant iyileştirmesi 2: bit düzeyinde kodlama (11.12.2026)
+
+- **Kafa:** slot 5 bit, x ve z 13'er bit (cm, ±40,95 m), zeminde bayrağı 1 bit; zemindeki kafanın yüksekliği
+  gönderilmez (4 bayt, önce 7).
+- **Mermi olayı:** tür/ağır/çarpma türü 5 bit, id 16, zaman 8 bit (2 ms birim), slot ya da sıra 8, konum 3×14 bit
+  (cm, ±81,9 m), hız 3×11 bit (5 cm/sn, ±51 m/sn) → 14 bayt (önce 18).
+- **Sahip durumu:** aynı konum/hız kodlaması.
+
+| Ölçüm (4 oyuncu + 16 bot, tick 30) | Önce (tek paket) | Sonra, ağ koşulu yok | Sonra, 150 ms / %3 |
+|---|---|---|---|
+| Toplam bant / istemci (ort. / en çok) | 76 / 89 kbps | **57 / 63 kbps** | **57 / 64 kbps** |
+| Yük: kafalar / sekme / atış / sahip | 27 / 25 / 8,4 / 3,8 | 16,6 / 19,2 / 6,5 / 3,1 | 16,7 / 19,9 / 6,7 / 3,1 |
+| Ortalama paket | 278 B | 198 B | 202 B |
+| Mermi sapması ort. / en çok | 0,52 / 3–8 m | 0,51 / 3–8 m | 0,54–0,59 / 8–42 m |
+| Tahmin hatası ort. / düzeltme | 2–3 cm / %4–5 | 2–4 cm / %4–5 | 2–3 cm / %5–7 |
+
+**Sonuç:** YGD GNL-NFR-070 (ortalama ≤ 64, tepe ≤ 128 kbps) 30 Hz'de, oyun ayarlarına dokunmadan karşılandı.
+Kodlama hassasiyeti ölçülebilir bir kayıp getirmedi. 150 ms / %3'te bir istemcide tek 42 m'lik uç sapma:
+olayın iki kopyasının birden kaybolduğu durum (≈ %0,1); önceki koşuda da 19 m görülmüştü. İzlenecek; gerekirse
+sekme olaylarına üçüncü kopya ya da onay tabanlı yeniden gönderim (girdi paketine ack eklenerek).
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

@@ -4,7 +4,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YTD v0.7 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında; TAK-003 prototipi, TAK-012, girdi gönderen istemci (tahmin + uzlaştırma) ve grafik istemci (`tools/oyna.sh`) commit'li.
 - ERP deposu (`../../erp`): hiç commit yok; `compose.yaml` içinde `name: yz_workspace` var.
 - Bu makinede git kimliği tanımlı değil; commit'ler `-c user.name/-c user.email` ile atıldı.
@@ -12,7 +12,8 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Açık işler (öneri sırası)
 
-0. Bant: tek tick paketiyle 98 → 76 kbps (hedef 64); sıradaki: kafa konumlarını fark olarak göndermek.
+0. Bant hedefi karşılandı: 98 → 57 kbps (tek tick paketi + bit düzeyinde kodlama). Sıradaki önerilen iş: şarjör/mühimmat
+   tipleri (önce YGD'ye gereksinim olarak, sonra prototipe).
    İlk oyun testi geri bildirimi uygulandı (takip kamerası, sürtünmesiz mermi, zemin sekme sayılmaz, açılı atış).
    Kullanıcı yeniden oynayıp his hakkında geri bildirim verecek. Bant ~98 kbps'e çıktı (hedef 64): mermi olaylarını
    ve sahibe giden durumu sıkıştırmak gerekecek.
