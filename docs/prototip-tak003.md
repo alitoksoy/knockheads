@@ -221,6 +221,21 @@ Notlar:
 3. Tick kararı için ölçülebilir fark bant genişliğinde (20 Hz %15 düşük); tahmin kalitesi aynı. Kontrol hissi
    ancak insanla test edilebilir.
 
+## Grafik istemci (11.12.2026)
+
+İnsanla kontrol hissi testi için: `tools/oyna.sh` (README). Kamera kendi kafayı yukarıdan sabit açıyla
+izler; girdi klavye ve fareden okunur; kafalar takım renginde, gözleri bakış yönünü gösterir (kendi kafası
+nişana, diğerleri hareket yönüne). Gösterge: takım, can, ağır mermi, vuruş, takım skoru, gecikme, düzeltme
+oranı, FPS. Can, ağır mermi ve vuruş sayısı istemciye ağ değişkeniyle gider (skor için).
+
+Otopilotla 60 sn'lik grafik koşu (ağ koşulu yok): tahmin hatası ort. 2,8 cm, düzeltme %5,2 (başsız
+koşularla aynı); kafa paketi varış titreşimi 32 ms (başsızda ~4 ms), takılma %1,2, girdi onayı ort. 122 ms.
+Pencere arka planda açıldığı için macOS'un uygulamayı yavaşlatmasından (App Nap) olabilir; öndeki
+pencerede doğrulanmadı.
+
+Bilinen eksikler: kendi atışın mermisi gecikmeyle görünür (girdi onayı + gösterim payı, yerelde ~100–150 ms);
+mermi ve kafa aynı boyutta ve renksiz mermiler kalabalıkta karışabilir; ses ve vuruş efekti yok.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

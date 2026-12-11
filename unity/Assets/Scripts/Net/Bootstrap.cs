@@ -15,7 +15,9 @@ namespace Knockheads.Net
     /// İstemci:  -client [-ip 127.0.0.1] [-port 7777] [-tick 30] [-physicsHz 30] [-interp 0.05] [-play] [-duration 120]
     ///           -play: bir kafanın kontrolünü ister; girdiyi otopilot üretir, kendi kafası tahmin ve uzlaştırmayla yürür.
     /// Ağ koşulu (ikisinde de, geliştirme derlemesi gerekir): [-latency RTT_ms] [-jitter ms] [-loss yüzde]
-    /// Argüman yoksa hiçbir şey başlatmaz (editörde elle test için).
+    /// Grafik istemci: argümansız açılırsa bağlantı ekranı gösterir; ya da -client -play ile doğrudan bağlanır.
+    /// Grafik istemcide girdi klavye ve fareden gelir (-autopilot ile otopilot); -shot yol.png ekran görüntüsü alır.
+    /// -duration 0: süresiz.
     /// </summary>
     [RequireComponent(typeof(NetworkManager), typeof(MeteredTransport))]
     public sealed class Bootstrap : MonoBehaviour
@@ -31,6 +33,11 @@ namespace Knockheads.Net
         long _bytesAtConnect;
         float _connectSeconds = -1;
 
+        // grafik istemci bağlantı ekranı
+        bool _menu;
+        string _menuIp = "127.0.0.1", _menuPort = "7777", _status = "";
+        bool _play;
+
         const float ConnectTimeout = 5f;   // TAK-012: bu sürede bağlanamazsa yeniden dene
         const int MaxConnectAttempts = 3;
 
@@ -42,12 +49,17 @@ namespace Knockheads.Net
 
             var isServer = HasArg("-server");
             var isClient = HasArg("-client");
-            if (!isServer && !isClient) return;
+            var graphical = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            if (!isServer && !isClient)
+            {
+                if (graphical && !Application.isEditor) { _menu = true; _play = true; } // bağlantı ekranı
+                return;
+            }
 
             var port = (ushort)IntArg("-port", 7777);
             var tick = IntArg("-tick", 30);
             var physicsHz = IntArg("-physicsHz", 30);
-            var duration = IntArg("-duration", 120);
+            var duration = IntArg("-duration", graphical ? 0 : 120);
 
             Application.runInBackground = true;
             _nm.NetworkConfig.TickRate = (uint)tick;
@@ -73,19 +85,73 @@ namespace Knockheads.Net
             }
             else
             {
-                Application.targetFrameRate = 60;
-                NetClock.ExtraDelay = float.TryParse(StringArg("-interp", null), System.Globalization.NumberStyles.Float,
-                    System.Globalization.CultureInfo.InvariantCulture, out var interp) ? interp : 0.05f;
-                transport.SetConnectionData(StringArg("-ip", "127.0.0.1"), port);
-                _clientSync = gameObject.AddComponent<HeadSync>();
-                _nm.OnClientConnectedCallback += id => Debug.Log($"[Client] bağlandı, id {id}");
-                _nm.OnClientDisconnectCallback += _ => Debug.Log("[Client] bağlantı koptu");
-                Projectile.Layers.ConfigureClient();
-                StartCoroutine(ConnectWithRetry(transport, (uint)tick));
-                InvokeRepeating(nameof(LogClientProjectiles), 5f, 5f);
+                _play = HasArg("-play");
+                StartClientMode(StringArg("-ip", "127.0.0.1"), port, tick);
             }
 
-            StartCoroutine(StopAfter(duration));
+            if (duration > 0) StartCoroutine(StopAfter(duration));
+            var shot = StringArg("-shot", null);
+            if (shot != null) StartCoroutine(Screenshot(shot, IntArg("-shotAfter", 10)));
+        }
+
+        void StartClientMode(string ip, ushort port, int tick)
+        {
+            var transport = GetComponent<MeteredTransport>();
+            Application.runInBackground = true;
+            _nm.NetworkConfig.TickRate = (uint)tick;
+            Time.fixedDeltaTime = 1f / IntArg("-physicsHz", 30);
+            Application.targetFrameRate = 60;
+            NetClock.ExtraDelay = float.TryParse(StringArg("-interp", null), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var interp) ? interp : 0.05f;
+            transport.SetConnectionData(ip, port);
+            if (_clientSync == null) _clientSync = gameObject.AddComponent<HeadSync>();
+            _nm.OnClientConnectedCallback += id => Debug.Log($"[Client] bağlandı, id {id}");
+            _nm.OnClientDisconnectCallback += _ =>
+            {
+                Debug.Log("[Client] bağlantı koptu");
+                _status = "Bağlantı koptu";
+            };
+            Projectile.Layers.ConfigureClient();
+
+            var graphical = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            if (graphical)
+            {
+                OwnerPrediction.Human = !HasArg("-autopilot");
+                var cam = Camera.main;
+                if (cam != null && cam.GetComponent<CameraFollow>() == null) cam.gameObject.AddComponent<CameraFollow>();
+                if (GetComponent<ClientHud>() == null) gameObject.AddComponent<ClientHud>().Nm = _nm;
+            }
+
+            StartCoroutine(ConnectWithRetry(transport, (uint)tick));
+            if (!graphical) InvokeRepeating(nameof(LogClientProjectiles), 5f, 5f);
+        }
+
+        IEnumerator Screenshot(string path, int afterSeconds)
+        {
+            yield return new WaitForSecondsRealtime(afterSeconds);
+            yield return new WaitForEndOfFrame();
+            ScreenCapture.CaptureScreenshot(path);
+            Debug.Log($"[Client] ekran görüntüsü {path}");
+        }
+
+        void OnGUI()
+        {
+            if (!_menu) return;
+            var scale = Screen.height / 720f;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
+            var x = Screen.width / scale / 2f - 170f;
+            GUI.Box(new Rect(x - 20, 200, 380, 250), "Knockheads — prototip");
+            GUI.Label(new Rect(x, 240, 80, 24), "Sunucu");
+            _menuIp = GUI.TextField(new Rect(x + 80, 240, 180, 24), _menuIp);
+            _menuPort = GUI.TextField(new Rect(x + 270, 240, 70, 24), _menuPort);
+            if (GUI.Button(new Rect(x, 280, 340, 40), "Bağlan ve oyna") && ushort.TryParse(_menuPort, out var port))
+            {
+                _menu = false;
+                _status = "Bağlanıyor…";
+                StartClientMode(_menuIp.Trim(), port, IntArg("-tick", 30));
+            }
+            GUI.Label(new Rect(x, 330, 340, 110),
+                "WASD / oklar: hareket\nFare: nişan, sol tık: ateş, sağ tık: ağır mermi\nEsc: çık\n" + _status);
         }
 
         void Update() => NetClock.Sync(_nm);
@@ -110,7 +176,8 @@ namespace Knockheads.Net
                     _connectSeconds = Time.realtimeSinceStartup - started;
                     _connectedAt = Time.realtimeSinceStartup;
                     _bytesAtConnect = MeteredTransport.TotalBytesSent;
-                    if (HasArg("-play"))
+                    _status = "";
+                    if (_play)
                     {
                         while (Head.All.Count == 0) yield return null;
                         Head.All[0].RequestControlRpc();
@@ -124,6 +191,8 @@ namespace Knockheads.Net
                 yield return null;
             }
             Debug.LogError("[Client] bağlantı kurulamadı");
+            _status = "Bağlantı kurulamadı";
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null) _menu = true;
         }
 
         void LogClientProjectiles() =>

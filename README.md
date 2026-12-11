@@ -11,6 +11,23 @@ belgeleri Google Drive'da: `Ekinoks_Game_YGD`, `Ekinoks_Game_YTD`.
 | `nakama/` | Nakama 3.42.0 + PostgreSQL 16 yerel ortamı ve Go çalışma zamanı modülü |
 | `docs/` | Prototip planı ve ölçüm sonuçları |
 
+## Oynamak (grafik istemci, Mac)
+
+Derleme (`PrototypeBuilder.BuildMac`) sonrası yerel sunucu ve grafik istemci birlikte:
+
+```bash
+tools/oyna.sh
+```
+
+- 20 kafadan biri sana verilir, kalan 19'u bot. WASD / oklar hareket, fare nişan,
+  sol tık ateş, sağ tık ağır mermi (maçta 5), Esc çıkış.
+- Gecikmeli ağı denemek için: `tools/oyna.sh -latency 150 -jitter 20 -loss 3`
+  (ağ simülatörü iki tarafa da uygulanır; yalnız geliştirme derlemesinde çalışır).
+- `-tick 20` ile 20 Hz ağ tick'i (sunucu ve istemci aynı değeri alır).
+- Uygulama argümansız açılırsa bağlantı ekranı gelir (başka makinedeki sunucuya bağlanmak için).
+- Göstergedeki "Gecikme": girdinin sunucuda uygulandığının bildirilmesine kadar geçen süre.
+- Loglar: `/tmp/knockheads-server.log`, `/tmp/knockheads-client.log`.
+
 ## Yerel Nakama
 
 ```bash

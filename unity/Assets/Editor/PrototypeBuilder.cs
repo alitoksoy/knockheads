@@ -132,6 +132,20 @@ namespace Knockheads.EditorTools
             var head = go.AddComponent<Head>();
             Set(head, "projectilePrefab", projectile);
             go.AddComponent<BotBrain>();
+
+            // Gözler: kafanın baktığı yönü gösterir (yalnız görsel, çarpıştırıcısız)
+            var eyeMat = Mat("Eye", new Color(0.08f, 0.08f, 0.08f));
+            foreach (var side in new[] { -1f, 1f })
+            {
+                var eye = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                eye.name = side < 0 ? "EyeL" : "EyeR";
+                Object.DestroyImmediate(eye.GetComponent<Collider>());
+                eye.transform.SetParent(go.transform, false);
+                eye.transform.localPosition = new Vector3(0.17f * side, 0.12f, 0.42f);
+                eye.transform.localScale = Vector3.one * 0.18f;
+                eye.GetComponent<Renderer>().sharedMaterial = eyeMat;
+            }
+
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, $"{Root}/Head.prefab");
             Object.DestroyImmediate(go);
             return prefab;

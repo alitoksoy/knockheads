@@ -18,6 +18,8 @@ namespace Knockheads.Game
         public readonly NetworkVariable<int> Hp = new(GameConfig.MaxHp);
         public readonly NetworkVariable<bool> Alive = new(true);
         public readonly NetworkVariable<byte> Slot = new(); // HeadSync paketindeki kısa kimlik
+        public readonly NetworkVariable<byte> HeavyLeftNet = new(GameConfig.HeavyPerMatch);
+        public readonly NetworkVariable<ushort> Kills = new();
 
         static readonly System.Collections.Generic.List<Head> Spawned = new();
         public static System.Collections.Generic.IReadOnlyList<Head> All => Spawned;
@@ -36,12 +38,11 @@ namespace Knockheads.Game
         Vector3 _aim = Vector3.forward;
         bool _fire, _heavy;
         float _nextFire, _protectedUntil;
-        int _heavyLeft = GameConfig.HeavyPerMatch;
 
         public MatchManager Match { get; set; }
         public Vector3 Velocity => _rb.linearVelocity;
         public bool IsProtected => Time.time < _protectedUntil;
-        public int HeavyLeft => _heavyLeft;
+        public int HeavyLeft => HeavyLeftNet.Value;
 
         void Awake()
         {
@@ -51,11 +52,24 @@ namespace Knockheads.Game
         public override void OnNetworkSpawn()
         {
             // İstemcide fizik yok: konum HeadSync'ten gelir (TAK-003 optimizasyon 2)
-            if (!IsServer) _rb.isKinematic = true;
+            if (!IsServer)
+            {
+                _rb.isKinematic = true;
+                ApplyTeamColor(0, Team.Value);
+                Team.OnValueChanged += ApplyTeamColor;
+                gameObject.AddComponent<HeadVisual>();
+            }
             Spawned.Add(this);
         }
 
-        public override void OnNetworkDespawn() => Spawned.Remove(this);
+        public override void OnNetworkDespawn()
+        {
+            Team.OnValueChanged -= ApplyTeamColor;
+            Spawned.Remove(this);
+        }
+
+        void ApplyTeamColor(byte _, byte team) =>
+            GetComponent<Renderer>().material.color = GameConfig.TeamColors[team % GameConfig.TeamColors.Length];
 
         public void SetInput(Vector2 move, Vector3 aim, bool fire, bool heavy)
         {
@@ -188,8 +202,8 @@ namespace Knockheads.Game
         void Fire()
         {
             _nextFire = Time.time + GameConfig.FireCooldown;
-            var heavy = _heavy && _heavyLeft > 0;
-            if (heavy) _heavyLeft--;
+            var heavy = _heavy && HeavyLeftNet.Value > 0;
+            if (heavy) HeavyLeftNet.Value--;
 
             var dir = (_aim + Vector3.up * GameConfig.ProjectileLift).normalized;
             var spawnPos = transform.position + dir * 1.05f; // kafa yarıçapı 0,5 + mermi yarıçapı 0,5

@@ -86,6 +86,7 @@ namespace Knockheads.Game
             if (killer != null && killer.Team.Value != victim.Team.Value)
             {
                 _kills[killer.Team.Value]++;
+                killer.Kills.Value++;
                 TotalKills++;
             }
             victim.Kill(HoldingArea + Vector3.right * _heads.IndexOf(victim) * 2f);

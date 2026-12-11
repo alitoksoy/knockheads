@@ -5,14 +5,15 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 ## Durum
 
 - Belgeler: YTD v0.7 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
-- Oyun deposu: `main` dalında; TAK-003 prototipi, TAK-012 ve girdi gönderen istemci (tahmin + uzlaştırma, `-play`) commit'li.
+- Oyun deposu: `main` dalında; TAK-003 prototipi, TAK-012, girdi gönderen istemci (tahmin + uzlaştırma) ve grafik istemci (`tools/oyna.sh`) commit'li.
 - ERP deposu (`../../erp`): hiç commit yok; `compose.yaml` içinde `name: yz_workspace` var.
 - Bu makinede git kimliği tanımlı değil; commit'ler `-c user.name/-c user.email` ile atıldı.
 - Ölçüm sonuçları ve yeniden çalıştırma: `docs/prototip-tak003.md`.
 
 ## Açık işler (öneri sırası)
 
-1. İnsanla kontrol hissi testi: grafik istemci + klavye/dokunmatik girdi; tick 20/30 kararı; dönmesiz/sürtünmesiz hareket modelinin onayı.
+1. İnsanla kontrol hissi testi (kullanıcı `tools/oyna.sh` ile oynar): tick 20/30 kararı; dönmesiz/sürtünmesiz hareket modelinin onayı;
+   gecikmeli ağda (`-latency 150 -jitter 20 -loss 3`) his. Geri bildirime göre: kendi mermisini hemen göstermek, kamera, efektler.
    Ayrıca sahibe giden durum mesajını sıkıştırmak (≈ -10 kbps) ve kendi atışında mermiyi hemen göstermek.
 2. Kalan ~0,45 m mermi sapması: zemin sekmelerini de göndermek (≈ +10 kbps) ya da düzeltmeyi ~100 ms'de yumuşatmak.
 3. İlk bağlantı denemesinin kayıplı ağda neden takıldığını incelemek (yeniden deneme çözüyor).

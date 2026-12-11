@@ -24,6 +24,10 @@ namespace Knockheads.Game
 
         // Ağır mühimmat (YGD MHM-FR-020…040)
         public const int HeavyPerMatch = 5;
+
+        public static readonly UnityEngine.Color[] TeamColors =
+            { new(0.9f, 0.25f, 0.2f), new(0.2f, 0.45f, 0.95f) };
+        public static readonly string[] TeamNames = { "Kırmızı", "Mavi" };
         public const float HeavyMassMultiplier = 3f;
         public const float HeavySpeedMultiplier = 0.7f;
         public const int HeavyDamage = 35;

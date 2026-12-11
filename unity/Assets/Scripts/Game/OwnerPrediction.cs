@@ -33,6 +33,15 @@ namespace Knockheads.Game
         readonly float[] _sentAt = new float[History];
         readonly Collider[] _overlaps = new Collider[16];
 
+        /// <summary>Grafik istemcide true: girdi klavye ve fareden okunur; false ise otopilot (ölçüm koşuları).</summary>
+        public static bool Human;
+
+        /// <summary>Kafanın baktığı yön (görsel için).</summary>
+        public Vector3 AimDirection { get; private set; } = Vector3.forward;
+
+        public static float LastAckMs { get; private set; }
+        public static float CorrectionPercent => _states > 0 ? 100f * _corrections / _states : 0f;
+
         // otopilot
         Head _target;
         float _nextRetarget, _strafeSign = 1f;
@@ -67,7 +76,7 @@ namespace Knockheads.Game
             if (!_head.IsSpawned || !_head.Alive.Value) { _active = false; return; }
             if (!_active) return; // ilk sunucu durumunu bekle
 
-            var input = AutoPilot();
+            var input = Human ? ReadHuman() : AutoPilot();
             _seq++;
             var i = (int)(_seq % History);
             _inputs[i] = input;
@@ -115,6 +124,7 @@ namespace Knockheads.Game
 
             _states++;
             var ack = Time.realtimeSinceStartup - _sentAt[i];
+            LastAckMs = ack * 1000f;
             _ackSum += ack;
             if (ack > _ackMax) _ackMax = ack;
             _errSum += error;
@@ -174,6 +184,33 @@ namespace Knockheads.Game
             }
         }
 
+        /// <summary>Klavye (WASD / ok tuşları) ve fare: sol tık ateş, sağ tık ağır mermi. Kamera sabit yönde baktığı için eksenler dünya eksenidir.</summary>
+        InputFrame ReadHuman()
+        {
+            var move = Vector2.zero;
+            if (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow)) move.y += 1f;
+            if (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow)) move.y -= 1f;
+            if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) move.x += 1f;
+            if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) move.x -= 1f;
+
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var ray = cam.ScreenPointToRay(Input.mousePosition);
+                var plane = new Plane(Vector3.up, new Vector3(0f, _pos.y, 0f));
+                if (plane.Raycast(ray, out var enter))
+                {
+                    var d = ray.GetPoint(enter) - _pos;
+                    d.y = 0f;
+                    if (d.sqrMagnitude > 0.01f) AimDirection = d.normalized;
+                }
+            }
+
+            var heavy = Input.GetMouseButton(1);
+            var fire = Input.GetMouseButton(0) || heavy;
+            return InputFrame.Create(move, AimDirection, fire, heavy);
+        }
+
         /// <summary>İnsan yerine: en yakın rakibe yaklaş, yakında yan yan dolaş, nişan al ve ateş et.</summary>
         InputFrame AutoPilot()
         {
@@ -198,6 +235,7 @@ namespace Knockheads.Game
             var dir = dist > 0.01f ? to / dist : Vector3.forward;
             var side = Vector3.Cross(Vector3.up, dir) * _strafeSign;
             var moveWorld = dist > 9f ? dir + side * 0.3f : side - dir * 0.2f;
+            AimDirection = dir;
             return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, false);
         }
     }
