@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Unity.Netcode;
+using UnityEngine;
 
 namespace Knockheads.Game
 {
@@ -18,6 +19,13 @@ namespace Knockheads.Game
         public int ShotIntervalMs;
         public int ReloadMs;
 
+        // Mermi davranışı. 11.12.2026: Orta/Gelişmiş değerleri ayrıntılı mühimmat çalışmasına kadar uydurma.
+        public float SpeedMultiplier = 1f; // GameConfig.ProjectileSpeed çarpanı
+        public int Damage = GameConfig.BaseDamage;
+        public float MassMultiplier = 1f;  // kafaya çarpınca itme
+        public int MaxBounces = GameConfig.MaxBounces; // zemin teması sayılmaz
+        public Color Tint = Color.white;   // istemcide mermi rengi
+
         public AmmoType(string name, int magazineSize, int shotIntervalMs, int reloadMs)
         {
             Name = name;
@@ -26,7 +34,19 @@ namespace Knockheads.Game
             ReloadMs = reloadMs;
         }
 
-        public override string ToString() => $"{Name}: şarjör {MagazineSize}, aralık {ShotIntervalMs} ms, doldurma {ReloadMs} ms";
+        public AmmoType WithProjectile(float speedMultiplier, int damage, float massMultiplier, int maxBounces, Color tint)
+        {
+            SpeedMultiplier = speedMultiplier;
+            Damage = damage;
+            MassMultiplier = massMultiplier;
+            MaxBounces = maxBounces;
+            Tint = tint;
+            return this;
+        }
+
+        public override string ToString() =>
+            $"{Name}: şarjör {MagazineSize}, aralık {ShotIntervalMs} ms, doldurma {ReloadMs} ms, hız ×{SpeedMultiplier:0.00}, " +
+            $"hasar {Damage}, kütle ×{MassMultiplier:0.0}, sekme {MaxBounces}";
     }
 
     public static class AmmoConfig
@@ -37,10 +57,15 @@ namespace Knockheads.Game
 
         public static readonly AmmoType[] Types =
         {
-            new("Temel", 8, 200, 2000), // 11.12.2026 oyun testi: 8 atış / 200 ms uygun bulundu
-            new("Orta", 6, 300, 2200),
-            new("Gelişmiş", 4, 450, 2600),
-            new("Ağır", 1, 0, 2000),
+            // şarjör: kapasite, aralık ms, doldurma ms | mermi: hız çarpanı, hasar, kütle çarpanı, en çok sekme, renk
+            new AmmoType("Temel", 8, 200, 2000) // 11.12.2026 oyun testi: 8 atış / 200 ms uygun bulundu
+                .WithProjectile(1f, GameConfig.BaseDamage, 1f, GameConfig.MaxBounces, Color.white),
+            new AmmoType("Orta", 6, 300, 2200)
+                .WithProjectile(1.15f, 26, 1.5f, 3, new Color(0.55f, 0.95f, 0.55f)),
+            new AmmoType("Gelişmiş", 4, 450, 2600)
+                .WithProjectile(1.3f, 30, 2f, 4, new Color(0.55f, 0.85f, 1f)),
+            new AmmoType("Ağır", 1, 0, 2000)
+                .WithProjectile(GameConfig.HeavySpeedMultiplier, GameConfig.HeavyDamage, GameConfig.HeavyMassMultiplier, GameConfig.MaxBounces, new Color(1f, 0.6f, 0.3f)),
         };
 
         /// <summary>"kapasite,aralıkMs,doldurmaMs" biçimindeki komut satırı değerini uygular.</summary>
@@ -52,7 +77,8 @@ namespace Knockheads.Game
             if (!int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mag) || mag < 1 || mag > 15) return false;
             if (!int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var interval) || interval < 0) return false;
             if (!int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var reload) || reload < 0) return false;
-            Types[type] = new AmmoType(Types[type].Name, mag, interval, reload);
+            var t = Types[type];
+            t.MagazineSize = mag; t.ShotIntervalMs = interval; t.ReloadMs = reload;
             return true;
         }
     }

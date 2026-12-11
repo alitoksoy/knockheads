@@ -267,24 +267,24 @@ namespace Knockheads.Game
             if (_rounds[type] == 0) _reloadEnd[type] = now + cfg.ReloadMs / 1000.0;
             PublishMagazine();
             ShotsFired++;
-            Fire(type == AmmoConfig.Heavy);
+            Fire(type);
         }
 
-        void Fire(bool heavy)
+        void Fire(int ammo)
         {
-            if (heavy) HeavyLeftNet.Value--;
+            if (ammo == AmmoConfig.Heavy) HeavyLeftNet.Value--;
 
             // Açı verilmemişse hafif yukarı; verilmişse nişan yönü o açıyla yükseltilir
             var dir = _pitch < 1f
                 ? (_aim + Vector3.up * GameConfig.ProjectileLift).normalized
                 : (_aim * Mathf.Cos(_pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(_pitch * Mathf.Deg2Rad)).normalized;
             var spawnPos = transform.position + dir * 1.05f; // kafa yarıçapı 0,5 + mermi yarıçapı 0,5
-            var speed = GameConfig.ProjectileSpeed * (heavy ? GameConfig.HeavySpeedMultiplier : 1f);
+            var speed = GameConfig.ProjectileSpeed * AmmoConfig.Types[ammo].SpeedMultiplier;
             var velocity = dir * speed + _rb.linearVelocity; // FZK-FR-020: oyuncunun hızı eklenir
 
             var id = _nextProjectileId++;
-            Instantiate(projectilePrefab, spawnPos, Quaternion.identity).Launch(id, this, velocity, heavy);
-            HeadSync.QueueFire(id, Slot.Value, spawnPos, velocity, heavy, NetClock.Now);
+            Instantiate(projectilePrefab, spawnPos, Quaternion.identity).Launch(id, this, velocity, (byte)ammo);
+            HeadSync.QueueFire(id, Slot.Value, spawnPos, velocity, (byte)ammo, NetClock.Now);
         }
 
         // Mermi olayları tick paketiyle gider (HeadSync): sıkıştırılmış, zaman damgalı, iki kopya (bant iyileştirmesi)

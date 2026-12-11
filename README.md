@@ -26,8 +26,10 @@ tools/oyna.sh
 - `-camera chase` ile takip kamerasıyla başlar.
 - `tools/oyna.sh` varsayılan olarak takım başına 4 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
 - Mühimmat (YGD MHM-FR-050…070): Temel 8 atış / 200 ms / 2 sn doldurma, Orta 6 / 300 ms / 2,2 sn,
-  Gelişmiş 4 / 450 ms / 2,6 sn, Ağır 1 / – / 2 sn (maçta 5 hak). Orta ve Gelişmiş şimdilik yer tutucu: yalnız
-  şarjör değerleri farklı, mermi davranışı temelle aynı. Botlar da şarjör kuralına uyar. Değerleri denemek için
+  Gelişmiş 4 / 450 ms / 2,6 sn, Ağır 1 / – / 2 sn (maçta 5 hak). Mermi davranışı da türe göre (hız çarpanı / hasar /
+  kütle çarpanı / en çok sekme / renk): Temel ×1 / 20 / ×1 / 3 / beyaz, Orta ×1,15 / 26 / ×1,5 / 3 / yeşil,
+  Gelişmiş ×1,3 / 30 / ×2 / 4 / mavi, Ağır ×0,7 / 35 / ×3 / 3 / turuncu. Orta ve Gelişmiş değerleri ayrıntılı
+  mühimmat çalışmasına kadar uydurma. Botlar da şarjör kuralına uyar. Değerleri denemek için
   `-ammo0` … `-ammo3` (kapasite, aralık ms, doldurma ms).
 - Mühimmat seçici (sağ alt): ortada seçili mühimmatın şarjörü (dolu dilimler, ortada kalan atış; doldururken sarı
   yay ve kalan saniye), yanlarda önceki/sonraki mühimmat. Seçim: fareyle sağa sola sürükle ya da yandaki halkaya

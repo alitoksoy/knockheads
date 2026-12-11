@@ -351,6 +351,20 @@ ayrışacak. Düğmeler yerine kaydırmalı seçici: ortada seçili şarjör, ya
 altta sıra noktaları; sürükleyince (mobilde parmakla) kısa kayma animasyonuyla geçer. Şarjör durumu 4 türe
 genişledi (yalnız sahibine, değişince; 40 bayt). 4 istemcili koşu: yük 52 kbps, hata yok.
 
+Mermi davranışı türe bağlandı (11.12.2026, Orta/Gelişmiş değerleri uydurma, ayrıntılı mühimmat çalışması
+yapılacak): `AmmoType` hız çarpanı, hasar, kütle çarpanı, en çok sekme ve renk taşır.
+
+| Tür | Şarjör | Aralık | Doldurma | Hız | Hasar | Kütle | Sekme | Renk |
+|---|---|---|---|---|---|---|---|---|
+| Temel | 8 | 200 ms | 2 sn | ×1 | 20 | ×1 | 3 | beyaz |
+| Orta | 6 | 300 ms | 2,2 sn | ×1,15 | 26 | ×1,5 | 3 | yeşil |
+| Gelişmiş | 4 | 450 ms | 2,6 sn | ×1,3 | 30 | ×2 | 4 | mavi |
+| Ağır | 1 | – | 2 sn | ×0,7 | 35 | ×3 | 3 | turuncu |
+
+Mermi olaylarında 1 bitlik "ağır" yerine 2 bitlik mühimmat türü gider (istemci kütleyi ve rengi bilir);
+olay 113 bit. 4 istemci Gelişmiş atarken: yük 54 kbps, mermi sapması ort. 0,4–0,7 m (önceki koşuyla aynı),
+5 m üstü sapma 2 kez (en çok 8,8 m; 0 gecikmede daha önce de 3–8 m görülüyordu), hata yok.
+
 Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
 kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
 aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her

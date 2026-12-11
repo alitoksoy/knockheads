@@ -66,7 +66,8 @@ namespace Knockheads.Game
         Head _shooter;
         ushort _id;
         bool _authoritative;
-        bool _heavy;
+        byte _ammo; // AmmoConfig indeksi
+        AmmoType Ammo => AmmoConfig.Types[_ammo];
         int _bounces;
         float _dieAt;
         bool _hasHit;
@@ -90,16 +91,16 @@ namespace Knockheads.Game
         }
 
         /// <summary>Sunucu: mermiyi hemen başlat.</summary>
-        public void Launch(ushort id, Head shooter, Vector3 velocity, bool heavy)
+        public void Launch(ushort id, Head shooter, Vector3 velocity, byte ammo)
         {
-            Init(id, shooter, heavy, true);
+            Init(id, shooter, ammo, true);
             _rb.linearVelocity = velocity;
         }
 
         /// <summary>İstemci: mermi, gösterim saati atış zamanına gelince görünür.</summary>
-        public void LaunchClient(ushort id, Head shooter, Vector3 position, Vector3 velocity, bool heavy, double fireTime)
+        public void LaunchClient(ushort id, Head shooter, Vector3 position, Vector3 velocity, byte ammo, double fireTime)
         {
-            Init(id, shooter, heavy, false);
+            Init(id, shooter, ammo, false);
             _startTime = fireTime;
             _endTime = fireTime + GameConfig.ProjectileLifetime; // ömrü dolanı istemci kendisi siler (bitiş olayı gitmez)
             _startPos = position;
@@ -111,13 +112,14 @@ namespace Knockheads.Game
             gameObject.layer = Layers.ClientProjectile;
         }
 
-        void Init(ushort id, Head shooter, bool heavy, bool authoritative)
+        void Init(ushort id, Head shooter, byte ammo, bool authoritative)
         {
             _id = id;
             _shooter = shooter;
-            _heavy = heavy;
+            _ammo = (byte)Mathf.Clamp(ammo, 0, AmmoConfig.Count - 1);
             _authoritative = authoritative;
-            if (heavy) _rb.mass *= GameConfig.HeavyMassMultiplier;
+            _rb.mass *= Ammo.MassMultiplier;
+            if (!authoritative && _renderer != null && Ammo.Tint != Color.white) _renderer.material.color = Ammo.Tint;
             _dieAt = Time.time + GameConfig.ProjectileLifetime + (authoritative ? 0f : ClientGrace);
             Active[id] = this;
         }
@@ -184,7 +186,7 @@ namespace Knockheads.Game
                     _bigErrors++;
                     if (_bigLogged++ < 15)
                         Debug.Log($"[Diag] büyük hata {error:0.0} m, tür {c.kind}, sıra {c.seq} (önceki {_lastSeq}), " +
-                                  $"mermi yaşı {now - _startTime:0.00} sn, ağır {_heavy}, düzeltmeden beri yerel temas {_clientContactsSinceCorrection}, " +
+                                  $"mermi yaşı {now - _startTime:0.00} sn, mühimmat {Ammo.Name}, düzeltmeden beri yerel temas {_clientContactsSinceCorrection}, " +
                                   $"yerel {_rb.position:F1} sunucu {p:F1}");
                 }
                 _lastSeq = c.seq;
@@ -234,20 +236,20 @@ namespace Knockheads.Game
             if (!_hasHit && collision.collider.TryGetComponent<Head>(out var head) && head != _shooter)
             {
                 _hasHit = true; // bir mermi en fazla bir kez hasar verir; itme fizikle devam eder
-                head.TakeHit(_shooter, _heavy ? GameConfig.HeavyDamage : GameConfig.BaseDamage);
+                head.TakeHit(_shooter, Ammo.Damage);
             }
 
             // Zemin teması sekme sayılmaz (mermi zeminde kayar/zıplar); istemcide de aynı hesaplanır, düzeltme gitmez.
             // Sekme sınırı yalnız kafa, engel, duvar ve mermi çarpmaları için.
             if (collision.collider.TryGetComponent<GroundZone>(out _)) return;
 
-            if (++_bounces > GameConfig.MaxBounces) End();
+            if (++_bounces > Ammo.MaxBounces) End();
             else if (_shooter != null)
             {
                 _eventThisStep = true;
                 var kind = collision.collider.TryGetComponent<Head>(out _) ? KindHead
                     : collision.collider.TryGetComponent<Projectile>(out _) ? KindProjectile : KindObstacle;
-                HeadSync.QueueBounce(_id, kind, ++_sentSeq, _heavy, _rb.position, _rb.linearVelocity, NetClock.Now);
+                HeadSync.QueueBounce(_id, kind, ++_sentSeq, _ammo, _rb.position, _rb.linearVelocity, NetClock.Now);
             }
         }
 
@@ -264,7 +266,7 @@ namespace Knockheads.Game
                 var dx = v.x - _lastVel.x;
                 var dz = v.z - _lastVel.z;
                 if (dx * dx + dz * dz > DriftThreshold * DriftThreshold)
-                    HeadSync.QueueBounce(_id, KindDrift, ++_sentSeq, _heavy, _rb.position, v, NetClock.Now);
+                    HeadSync.QueueBounce(_id, KindDrift, ++_sentSeq, _ammo, _rb.position, v, NetClock.Now);
             }
             _lastVel = v;
             _hasLastVel = true;

@@ -13,7 +13,7 @@ namespace Knockheads.Net
     /// [byte n] n × kafa (bit düzeyinde): slot 5 | x 13 | z 13 (cm, ±40,95 m) | zeminde mi 1 [+ y 16 cm]
     ///          — yalnız hareket edenler, her 10 tick'te hepsi; zemindeki kafa 4 bayt
     /// [byte var]  varsa sahip durumu (bit): sıra 16 | konum 3×14 cm | hız 3×11 (5 cm/sn) | canlı 1
-    /// [byte m] m × mermi olayı (bit): tür 2 | ağır 1 | çarpma türü 2 | id 16 | zaman 8 (2 ms, tick'e göre) + türe göre:
+    /// [byte m] m × mermi olayı (bit): tür 2 | mühimmat 2 | çarpma türü 2 | id 16 | zaman 8 (2 ms, tick'e göre) + türe göre:
     ///     atış:  atıcı slot 8 | konum 3×14 cm (±81,9 m) | hız 3×11 (5 cm/sn, ±51 m/sn)   → 14 bayt
     ///     sekme: sıra 8 | konum | hız                                                     → 14 bayt
     ///     bitiş: (yok)  — yalnız sekme sınırıyla biten mermi; ömrü dolanı istemci kendisi siler
@@ -48,8 +48,7 @@ namespace Knockheads.Net
 
         struct ProjectileEvent
         {
-            public byte Type, Kind, Seq, ShooterSlot;
-            public bool Heavy;
+            public byte Type, Kind, Seq, ShooterSlot, Ammo;
             public ushort Id;
             public double Time;
             public Vector3Int Pos, Vel; // Pos cm, Vel 5 cm/sn birimi
@@ -59,17 +58,17 @@ namespace Knockheads.Net
         readonly List<ProjectileEvent> _pending = new();   // henüz gönderilmedi
         readonly List<ProjectileEvent> _resend = new();    // geçen tick gönderildi, bir kez daha gidecek
 
-        public static void QueueFire(ushort id, int shooterSlot, Vector3 pos, Vector3 vel, bool heavy, double time) =>
+        public static void QueueFire(ushort id, int shooterSlot, Vector3 pos, Vector3 vel, byte ammo, double time) =>
             _serverInstance?._pending.Add(new ProjectileEvent
             {
-                Type = EventFire, Id = id, ShooterSlot = (byte)shooterSlot, Heavy = heavy, Time = time,
+                Type = EventFire, Id = id, ShooterSlot = (byte)shooterSlot, Ammo = ammo, Time = time,
                 Pos = Quantize(pos), Vel = QuantizeVel(vel),
             });
 
-        public static void QueueBounce(ushort id, byte kind, byte seq, bool heavy, Vector3 pos, Vector3 vel, double time) =>
+        public static void QueueBounce(ushort id, byte kind, byte seq, byte ammo, Vector3 pos, Vector3 vel, double time) =>
             _serverInstance?._pending.Add(new ProjectileEvent
             {
-                Type = EventBounce, Id = id, Kind = kind, Seq = seq, Heavy = heavy, Time = time,
+                Type = EventBounce, Id = id, Kind = kind, Seq = seq, Ammo = ammo, Time = time,
                 Pos = Quantize(pos), Vel = QuantizeVel(vel),
             });
 
@@ -224,7 +223,7 @@ namespace Knockheads.Net
                     foreach (var e in _sendThisTick)
                     {
                         Bits(ref bw, e.Type, 2);
-                        Bits(ref bw, e.Heavy ? 1u : 0u, 1);
+                        Bits(ref bw, e.Ammo, 2); // mühimmat türü (AmmoConfig, en çok 4)
                         Bits(ref bw, e.Kind, 2);
                         Bits(ref bw, e.Id, 16);
                         Signed(ref bw, (int)System.Math.Round((e.Time - tickTime) * 1000 / TimeUnitMs), 8);
@@ -253,9 +252,9 @@ namespace Knockheads.Net
 
         static int EventsBytes(List<ProjectileEvent> events)
         {
-            var n = 0;
-            foreach (var e in events) n += EventSize(e);
-            return n;
+            var bits = 0;
+            foreach (var e in events) bits += e.Type == EventEnd ? 30 : 113; // gerçek bit sayısı (bütçe EventSize ile)
+            return (bits + 7) / 8;
         }
 
         // --- bit düzeyinde kodlama ---
@@ -305,7 +304,7 @@ namespace Knockheads.Net
         static Vector3Int QuantizeVel(Vector3 v) => new(
             Mathf.RoundToInt(v.x * VelUnitsPerMps), Mathf.RoundToInt(v.y * VelUnitsPerMps), Mathf.RoundToInt(v.z * VelUnitsPerMps));
 
-        static int EventSize(ProjectileEvent e) => e.Type == EventEnd ? 4 : 14;
+        static int EventSize(ProjectileEvent e) => e.Type == EventEnd ? 4 : 15; // 30 / 113 bit, yukarı yuvarlanmış
 
         Head OwnedHead(ulong clientId)
         {
@@ -414,7 +413,7 @@ namespace Knockheads.Net
                 for (var i = 0; i < events; i++)
                 {
                     var type = (byte)ReadBits(ref br, 2);
-                    var heavy = ReadBits(ref br, 1) == 1;
+                    var ammo = (byte)ReadBits(ref br, 2);
                     var kind = (byte)ReadBits(ref br, 2);
                     var id = (ushort)ReadBits(ref br, 16);
                     var time = t + ReadSigned(ref br, 8) * TimeUnitMs / 1000.0;
@@ -434,7 +433,7 @@ namespace Knockheads.Net
                     {
                         if (_seenFire.ContainsKey(id) || _ended.ContainsKey(id)) continue; // ikinci kopya
                         _seenFire[id] = Time.time;
-                        Launch(id, Head.BySlot(extra), pos, vel, heavy, time);
+                        Launch(id, Head.BySlot(extra), pos, vel, ammo, time);
                     }
                     else
                     {
@@ -444,7 +443,7 @@ namespace Knockheads.Net
                             // Atış olayının iki kopyası da kayboldu: mermiyi bu sekmeden kur
                             _seenFire[id] = Time.time;
                             RebuiltFromBounce++;
-                            Launch(id, null, pos, vel, heavy, time);
+                            Launch(id, null, pos, vel, ammo, time);
                         }
                     }
                 }
@@ -468,11 +467,11 @@ namespace Knockheads.Net
             foreach (var k in Expired) map.Remove(k);
         }
 
-        static void Launch(ushort id, Head shooter, Vector3 pos, Vector3 vel, bool heavy, double time)
+        static void Launch(ushort id, Head shooter, Vector3 pos, Vector3 vel, byte ammo, double time)
         {
             var prefab = shooter != null ? shooter.ProjectilePrefab : Head.All.Count > 0 ? Head.All[0].ProjectilePrefab : null;
             if (prefab == null) return;
-            Instantiate(prefab, pos, Quaternion.identity).LaunchClient(id, shooter, pos, vel, heavy, time);
+            Instantiate(prefab, pos, Quaternion.identity).LaunchClient(id, shooter, pos, vel, ammo, time);
         }
 
         void Update()
