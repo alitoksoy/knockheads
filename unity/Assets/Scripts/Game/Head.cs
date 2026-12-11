@@ -239,15 +239,13 @@ namespace Knockheads.Game
         void PublishMagazine()
         {
             if (IsOwnedByServer) return; // bot: kimse göstermiyor, ağ trafiği olmasın
-            var b = AmmoConfig.Types[AmmoConfig.Basic];
-            var h = AmmoConfig.Types[AmmoConfig.Heavy];
-            Magazine.Value = new MagazineState
+            var state = new MagazineState();
+            for (var t = 0; t < AmmoConfig.Count; t++)
             {
-                Rounds0 = (byte)_rounds[0], Capacity0 = (byte)b.MagazineSize,
-                ReloadEnd0 = (float)_reloadEnd[0], ReloadDuration0 = b.ReloadMs / 1000f,
-                Rounds1 = (byte)_rounds[1], Capacity1 = (byte)h.MagazineSize,
-                ReloadEnd1 = (float)_reloadEnd[1], ReloadDuration1 = h.ReloadMs / 1000f,
-            };
+                var cfg = AmmoConfig.Types[t];
+                state.Set(t, (byte)_rounds[t], (byte)cfg.MagazineSize, (float)_reloadEnd[t], cfg.ReloadMs / 1000f);
+            }
+            Magazine.Value = state;
         }
 
         /// <summary>

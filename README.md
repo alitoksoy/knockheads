@@ -25,12 +25,14 @@ tools/oyna.sh
   - Takip (kafanın arkasından/üstünden): fare yatayda döndürür, dikeyde atış açısı (0–45°), W ileri.
 - `-camera chase` ile takip kamerasıyla başlar.
 - `tools/oyna.sh` varsayılan olarak takım başına 4 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
-- Şarjör (YGD MHM-FR-050…070): temel 8 atış / 200 ms aralık / 2 sn doldurma, ağır 1 atış / 2 sn doldurma
-  (maçta 5 hak). Botlar da aynı kurala uyar. Sağ altta seçili mühimmatın şarjörü tek halka: dolu dilimler
-  kalan atış, ortada kalan sayı; doldururken sarı yay ve kalan saniye.
-- Silah seçimi: sol tık seçili mühimmatla ateş eder. Değiştirmek için `1` / `2`, `Q` ya da sağ tık (sıradaki),
-  takip kamerasında fare tekerleği; yukarıdan görünümde halkanın solundaki mühimmat düğmesine tıklamak da
-  seçer (seçili düğme sarı). Halka seçilen mühimmata göre değişir. Ağır hakkı bitince temel mühimmata kendiliğinden dönülür. Değerleri derlemeden denemek için: `tools/oyna.sh -ammo0 8,200,2000 -ammo1 1,0,3000`
+- Mühimmat (YGD MHM-FR-050…070): Temel 8 atış / 200 ms / 2 sn doldurma, Orta 6 / 300 ms / 2,2 sn,
+  Gelişmiş 4 / 450 ms / 2,6 sn, Ağır 1 / – / 2 sn (maçta 5 hak). Orta ve Gelişmiş şimdilik yer tutucu: yalnız
+  şarjör değerleri farklı, mermi davranışı temelle aynı. Botlar da şarjör kuralına uyar. Değerleri denemek için
+  `-ammo0` … `-ammo3` (kapasite, aralık ms, doldurma ms).
+- Mühimmat seçici (sağ alt): ortada seçili mühimmatın şarjörü (dolu dilimler, ortada kalan atış; doldururken sarı
+  yay ve kalan saniye), yanlarda önceki/sonraki mühimmat. Seçim: fareyle sağa sola sürükle ya da yandaki halkaya
+  tıkla (yukarıdan görünüm), takip kamerasında tekerlek; her iki modda `Q` önceki, `E` / sağ tık sonraki,
+  `1`–`4` doğrudan. Sol tık seçili mühimmatla ateş eder; ağır hakkı bitince atlanır. Değerleri derlemeden denemek için: `tools/oyna.sh -ammo0 8,200,2000 -ammo1 1,0,3000`
   (kapasite, aralık ms, doldurma ms; sunucu okur).
 - Gecikmeli ağı denemek için: `tools/oyna.sh -latency 150 -jitter 20 -loss 3`
   (ağ simülatörü iki tarafa da uygulanır; yalnız geliştirme derlemesinde çalışır).

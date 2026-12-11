@@ -345,6 +345,12 @@ kamerasında nişangahın altında seçili tür ve kalan atış yazar. 4 istemci
 Oyun testinden sonra gösterge sadeleştirildi: yalnız seçili mühimmatın şarjörü tek halkada görünür, seçim
 değişince halka o mühimmata geçer; solunda tıklanabilir mühimmat düğmeleri (seçili sarı, ağırda kalan hak).
 
+Kaydırmalı seçici (11.12.2026): 3. ve 4. mühimmat olarak Orta (6 / 300 ms / 2,2 sn) ve Gelişmiş (4 / 450 ms /
+2,6 sn) eklendi; Ağır 4. sıraya geçti. İkisi yer tutucu: mermi davranışı temelle aynı, YGD'de tanımlanınca
+ayrışacak. Düğmeler yerine kaydırmalı seçici: ortada seçili şarjör, yanlarda önceki/sonraki küçük ve soluk,
+altta sıra noktaları; sürükleyince (mobilde parmakla) kısa kayma animasyonuyla geçer. Şarjör durumu 4 türe
+genişledi (yalnız sahibine, değişince; 40 bayt). 4 istemcili koşu: yük 52 kbps, hata yok.
+
 Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
 kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
 aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her

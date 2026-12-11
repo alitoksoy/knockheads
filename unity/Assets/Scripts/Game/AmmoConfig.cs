@@ -7,7 +7,7 @@ namespace Knockheads.Game
     /// <summary>
     /// Mühimmat türünün atış düzeni (YGD MHM-FR-050…070): şarjör kapasitesi, ardışık atışlar arası en kısa süre,
     /// şarjör doldurma süresi. Değerler AK-015 önerisi; kesinleşene kadar sunucuya komut satırıyla verilebilir:
-    /// <c>-ammo0 6,250,1500</c> (temel), <c>-ammo1 1,0,2000</c> (ağır) → kapasite, aralık ms, doldurma ms.
+    /// <c>-ammo0 8,200,2000</c> (temel), -ammo1 orta, -ammo2 gelişmiş, -ammo3 ağır → kapasite, aralık ms, doldurma ms.
     /// İleride Nakama storage'dan sürümlü okunacak (YTD) ve silah türleri eklenirse silaha bağlanacak.
     /// </summary>
     [Serializable]
@@ -31,11 +31,15 @@ namespace Knockheads.Game
 
     public static class AmmoConfig
     {
-        public const int Basic = 0, Heavy = 1, Count = 2;
+        // Seçicideki sıra. Orta ve Gelişmiş şimdilik yalnız şarjör değerleriyle ayrışan yer tutucular
+        // (mermi davranışı temelle aynı); davranışları YGD'de tanımlanınca eklenecek.
+        public const int Basic = 0, Medium = 1, Advanced = 2, Heavy = 3, Count = 4;
 
         public static readonly AmmoType[] Types =
         {
             new("Temel", 8, 200, 2000), // 11.12.2026 oyun testi: 8 atış / 200 ms uygun bulundu
+            new("Orta", 6, 300, 2200),
+            new("Gelişmiş", 4, 450, 2600),
             new("Ağır", 1, 0, 2000),
         };
 
@@ -59,32 +63,44 @@ namespace Knockheads.Game
     /// </summary>
     public struct MagazineState : INetworkSerializable, IEquatable<MagazineState>
     {
-        public byte Rounds0, Capacity0, Rounds1, Capacity1;
-        public float ReloadEnd0, ReloadDuration0, ReloadEnd1, ReloadDuration1;
+        // AmmoConfig.Count (4) tür için sabit alanlar: ağ değişkeni dizisiz, kopyalanabilir kalsın
+        public byte Rounds0, Rounds1, Rounds2, Rounds3, Capacity0, Capacity1, Capacity2, Capacity3;
+        public float ReloadEnd0, ReloadEnd1, ReloadEnd2, ReloadEnd3;
+        public float ReloadDuration0, ReloadDuration1, ReloadDuration2, ReloadDuration3;
 
-        public byte Rounds(int t) => t == 0 ? Rounds0 : Rounds1;
-        public byte Capacity(int t) => t == 0 ? Capacity0 : Capacity1;
-        public float ReloadEnd(int t) => t == 0 ? ReloadEnd0 : ReloadEnd1;
-        public float ReloadDuration(int t) => t == 0 ? ReloadDuration0 : ReloadDuration1;
+        public byte Rounds(int t) => t switch { 0 => Rounds0, 1 => Rounds1, 2 => Rounds2, _ => Rounds3 };
+        public byte Capacity(int t) => t switch { 0 => Capacity0, 1 => Capacity1, 2 => Capacity2, _ => Capacity3 };
+        public float ReloadEnd(int t) => t switch { 0 => ReloadEnd0, 1 => ReloadEnd1, 2 => ReloadEnd2, _ => ReloadEnd3 };
+        public float ReloadDuration(int t) => t switch { 0 => ReloadDuration0, 1 => ReloadDuration1, 2 => ReloadDuration2, _ => ReloadDuration3 };
+
+        public void Set(int t, byte rounds, byte capacity, float reloadEnd, float reloadDuration)
+        {
+            switch (t)
+            {
+                case 0: Rounds0 = rounds; Capacity0 = capacity; ReloadEnd0 = reloadEnd; ReloadDuration0 = reloadDuration; break;
+                case 1: Rounds1 = rounds; Capacity1 = capacity; ReloadEnd1 = reloadEnd; ReloadDuration1 = reloadDuration; break;
+                case 2: Rounds2 = rounds; Capacity2 = capacity; ReloadEnd2 = reloadEnd; ReloadDuration2 = reloadDuration; break;
+                default: Rounds3 = rounds; Capacity3 = capacity; ReloadEnd3 = reloadEnd; ReloadDuration3 = reloadDuration; break;
+            }
+        }
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
-            s.SerializeValue(ref Rounds0);
-            s.SerializeValue(ref Capacity0);
-            s.SerializeValue(ref Rounds1);
-            s.SerializeValue(ref Capacity1);
-            s.SerializeValue(ref ReloadEnd0);
-            s.SerializeValue(ref ReloadDuration0);
-            s.SerializeValue(ref ReloadEnd1);
-            s.SerializeValue(ref ReloadDuration1);
+            s.SerializeValue(ref Rounds0); s.SerializeValue(ref Rounds1); s.SerializeValue(ref Rounds2); s.SerializeValue(ref Rounds3);
+            s.SerializeValue(ref Capacity0); s.SerializeValue(ref Capacity1); s.SerializeValue(ref Capacity2); s.SerializeValue(ref Capacity3);
+            s.SerializeValue(ref ReloadEnd0); s.SerializeValue(ref ReloadEnd1); s.SerializeValue(ref ReloadEnd2); s.SerializeValue(ref ReloadEnd3);
+            s.SerializeValue(ref ReloadDuration0); s.SerializeValue(ref ReloadDuration1); s.SerializeValue(ref ReloadDuration2); s.SerializeValue(ref ReloadDuration3);
         }
 
-        public bool Equals(MagazineState o) =>
-            Rounds0 == o.Rounds0 && Capacity0 == o.Capacity0 && Rounds1 == o.Rounds1 && Capacity1 == o.Capacity1 &&
-            ReloadEnd0.Equals(o.ReloadEnd0) && ReloadDuration0.Equals(o.ReloadDuration0) &&
-            ReloadEnd1.Equals(o.ReloadEnd1) && ReloadDuration1.Equals(o.ReloadDuration1);
+        public bool Equals(MagazineState o)
+        {
+            for (var t = 0; t < AmmoConfig.Count; t++)
+                if (Rounds(t) != o.Rounds(t) || Capacity(t) != o.Capacity(t) ||
+                    !ReloadEnd(t).Equals(o.ReloadEnd(t)) || !ReloadDuration(t).Equals(o.ReloadDuration(t))) return false;
+            return true;
+        }
 
         public override bool Equals(object obj) => obj is MagazineState o && Equals(o);
-        public override int GetHashCode() => HashCode.Combine(Rounds0, Rounds1, ReloadEnd0, ReloadEnd1);
+        public override int GetHashCode() => HashCode.Combine(Rounds0, Rounds1, Rounds2, Rounds3, ReloadEnd0, ReloadEnd3);
     }
 }

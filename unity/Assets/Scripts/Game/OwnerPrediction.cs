@@ -233,13 +233,15 @@ namespace Knockheads.Game
             }
         }
 
-        /// <summary>Silah seçimi: 1/2… doğrudan, Q ya da sağ tık sıradaki, takip kamerasında tekerlek;
-        /// göstergedeki halkaya tıklamak da seçer (ClientHud). Hakkı biten tür bırakılır.</summary>
+        /// <summary>Mühimmat seçimi: 1–4 doğrudan, Q önceki, E ya da sağ tık sonraki, takip kamerasında tekerlek;
+        /// göstergedeki seçici sürüklenerek ya da yandaki halkaya tıklanarak da kaydırılır (ClientHud).
+        /// Hakkı biten tür atlanır.</summary>
         void UpdateWeaponSelection()
         {
             for (var i = 0; i < AmmoConfig.Count && i < 9; i++)
                 if (Input.GetKeyDown(KeyCode.Alpha1 + i)) SelectWeapon(i);
-            if (Input.GetKeyDown(KeyCode.Q) || Input.GetMouseButtonDown(1)) CycleWeapon();
+            if (Input.GetKeyDown(KeyCode.Q)) CycleWeapon(-1);
+            if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) CycleWeapon(1);
             if (CameraFollow.Current == CameraFollow.Mode.Chase && Mathf.Abs(Input.mouseScrollDelta.y) > 0.1f)
                 CycleWeapon(Input.mouseScrollDelta.y > 0 ? -1 : 1);
             if (!CanUse(SelectedWeapon)) SelectedWeapon = AmmoConfig.Basic;
