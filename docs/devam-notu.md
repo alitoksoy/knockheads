@@ -4,7 +4,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YGD v0.9, YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında; TAK-003 prototipi, TAK-012, girdi gönderen istemci (tahmin + uzlaştırma) ve grafik istemci (`tools/oyna.sh`) commit'li.
 - ERP deposu (`../../erp`): hiç commit yok; `compose.yaml` içinde `name: yz_workspace` var.
 - Bu makinede git kimliği tanımlı değil; commit'ler `-c user.name/-c user.email` ile atıldı.
@@ -25,7 +25,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 3. İlk bağlantı denemesinin kayıplı ağda neden takıldığını incelemek (yeniden deneme çözüyor).
 4. Linux Dedicated Server derlemesi ve OVH'de ölçüm (Unity Hub'dan Linux Dedicated Server modülü kurulmalı).
 
-## Tasarım fikirleri (kullanıcı, 11.12.2026 — YGD'ye işlenecek)
+## Şarjör ve mühimmat tipleri (YGD v0.9: MHM-FR-050…070, FZK-FR-070; ilk değerler AK-015 açık)
 
 - **Mühimmat tipleri ve şarjör:** temel ve ağır mermi yanında başka mühimmatlar gelebilir. Ardışık atışa
   mühimmat/silah tipine göre sınır: şarjör kapasitesi (ör. 6), atışlar arası aralık (ms), şarjör bitince
