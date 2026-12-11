@@ -330,6 +330,13 @@ bittiyse temel atılır; ağır doldurulurken atış yapılmaz. Şarjör durumu 
 gider (sahip okumalı ağ değişkeni; botlarınki hiç gitmez). Göstergede dolu/boş kutucuklar ve doldurma çubuğu.
 Değerler sunucuya `-ammo0` / `-ammo1` ile verilebilir; ileride Nakama'dan sürümlü okunacak.
 
+Oyun testi (11.12.2026): temel mühimmatta 8 atış / 200 ms uygun bulundu, varsayılan bu oldu (doldurma 2 sn,
+testte kullanılan değer). Gösterge kutucuklardan halkaya çevrildi: mühimmat başına halka, dolu dilimler kalan
+atışları gösterir, ortada kalan sayı yazar; doldurulurken sarı yay dolar ve ortada kalan saniye yazar.
+Şarjör kuralı botlar dahil tüm kafalara sunucuda uygulanır. 20 kafayla oyuncu çok fazla mermiye maruz kaldığı
+için `-teamSize` eklendi; `tools/oyna.sh` varsayılanı takım başına 4 (ölçümler 10 ile). Doldurma süresi ve
+ağır mühimmat değerleri henüz oyunla denenmedi (AK-015 açık).
+
 Ölçüm (4 oyuncu + 16 bot, 30 Hz, ağ koşulu yok): bant ort. 60 / en çok 76 kbps (önce 57 / 63). Artış şarjörün
 kendisinden değil atış hızından: 6 × 250 ms + 1,5 sn doldurma ≈ 2,2 atış/sn (eski 0,5 sn bekleme = 2 atış/sn);
 aynı anda en çok 87 mermi. 2.357 atış yapıldı, şarjör kuralı ~28.000 isteği reddetti (basılı tutulan ateş her

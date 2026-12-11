@@ -34,6 +34,7 @@ namespace Knockheads.Game
 
         // Takımlar (YGD TKM-FR-010)
         public const int Teams = 2;
-        public const int PlayersPerTeam = 10;
+        /// <summary>Takım başına kafa (YGD: 10). Sunucuda -teamSize ile değişir (1…16; tick paketinde slot 5 bit).</summary>
+        public static int PlayersPerTeam = 10;
     }
 }

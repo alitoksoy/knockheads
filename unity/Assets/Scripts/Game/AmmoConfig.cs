@@ -35,7 +35,7 @@ namespace Knockheads.Game
 
         public static readonly AmmoType[] Types =
         {
-            new("Temel", 6, 250, 1500),
+            new("Temel", 8, 200, 2000), // 11.12.2026 oyun testi: 8 atış / 200 ms uygun bulundu
             new("Ağır", 1, 0, 2000),
         };
 

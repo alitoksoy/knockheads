@@ -69,6 +69,8 @@ namespace Knockheads.Net
             {
                 Application.targetFrameRate = physicsHz;
                 Head.InputBufferTarget = Mathf.Max(1, IntArg("-inputBuffer", 1));
+                GameConfig.PlayersPerTeam = Mathf.Clamp(IntArg("-teamSize", GameConfig.PlayersPerTeam), 1, 16);
+                Debug.Log($"[Server] takım başına {GameConfig.PlayersPerTeam} kafa");
                 for (var t = 0; t < AmmoConfig.Count; t++)
                 {
                     var arg = StringArg($"-ammo{t}", null);
