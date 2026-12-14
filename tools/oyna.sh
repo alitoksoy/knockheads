@@ -6,6 +6,7 @@
 #   tools/oyna.sh -latency 150 -jitter 20 -loss 3   # gecikmeli ağı dene (iki tarafa da uygulanır)
 #   tools/oyna.sh -tick 20                 # 20 Hz ağ tick'i
 #   tools/oyna.sh -teamSize 10             # tam maç: takım başına 10 kafa (YGD)
+#   tools/oyna.sh -map buyuk               # harita: kucuk (60 m) / orta (90 m, varsayılan) / buyuk (120 m)
 #
 # Ek argümanlar hem sunucuya hem istemciye geçer. Loglar: /tmp/knockheads-*.log
 set -e

@@ -36,6 +36,9 @@ namespace Knockheads.Net
         // grafik istemci bağlantı ekranı
         bool _menu;
         string _menuIp = "127.0.0.1", _menuPort = "7777", _status = "";
+        int _menuMap = MapCatalog.DefaultId;
+        byte _desiredMap = 255; // istemcinin istediği harita (255: sunucudaki kalsın)
+        byte DesiredMap => _desiredMap;
         bool _play;
 
         const float ConnectTimeout = 5f;   // TAK-012: bu sürede bağlanamazsa yeniden dene
@@ -57,6 +60,7 @@ namespace Knockheads.Net
                     _menu = true;
                     _play = true;
                     _menuIp = PlayerPrefs.GetString("server", _menuIp);
+                    _menuMap = Mathf.Clamp(PlayerPrefs.GetInt("map", MapCatalog.DefaultId), 0, MapCatalog.All.Length - 1);
                 }
                 return;
             }
@@ -90,6 +94,9 @@ namespace Knockheads.Net
                 _metrics = gameObject.AddComponent<ServerMetrics>();
                 _metrics.Match = match;
                 _metrics.CsvPath = StringArg("-metrics", null);
+                var map = MapCatalog.ByKey(StringArg("-map", MapCatalog.ById(MapCatalog.DefaultId).Key));
+                ArenaBuilder.Instance.Build(map);
+                MapSync.StartServer(_nm);
                 match.StartMatch();
                 var sync = gameObject.AddComponent<HeadSync>();
                 sync.Match = match;
@@ -100,6 +107,8 @@ namespace Knockheads.Net
             else
             {
                 _play = HasArg("-play");
+                Scope.ForceForTest = HasArg("-scope");
+                if (HasArg("-map")) _desiredMap = MapCatalog.ByKey(StringArg("-map", "")).Id;
                 StartClientMode(StringArg("-ip", "127.0.0.1"), port, tick);
             }
 
@@ -119,6 +128,7 @@ namespace Knockheads.Net
                 System.Globalization.CultureInfo.InvariantCulture, out var interp) ? interp : 0.05f;
             transport.SetConnectionData(ip, port);
             if (_clientSync == null) _clientSync = gameObject.AddComponent<HeadSync>();
+            _nm.OnClientStarted += () => MapSync.StartClient(_nm);
             _nm.OnClientConnectedCallback += id => Debug.Log($"[Client] bağlandı, id {id}");
             _nm.OnClientDisconnectCallback += _ =>
             {
@@ -164,8 +174,8 @@ namespace Knockheads.Net
             var btn = new GUIStyle(GUI.skin.button) { fontSize = 26 };
             var label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
             var x = Screen.width / scale / 2f - 240f;
-            GUI.Box(new Rect(x - 20, 140, 520, 400), "");
-            GUI.Label(new Rect(x, 150, 480, 40), "Knockheads — prototip", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
+            GUI.Box(new Rect(x - 20, 120, 520, 500), "");
+            GUI.Label(new Rect(x, 130, 480, 40), "Knockheads — prototip", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
             GUI.Label(new Rect(x, 210, 100, 50), "Sunucu", label);
             _menuIp = GUI.TextField(new Rect(x + 100, 205, 250, 56), _menuIp, big);
             _menuPort = GUI.TextField(new Rect(x + 360, 205, 120, 56), _menuPort, big);
@@ -174,10 +184,23 @@ namespace Knockheads.Net
                 _menu = false;
                 _status = "Bağlanıyor…";
                 PlayerPrefs.SetString("server", _menuIp.Trim());
+                PlayerPrefs.SetInt("map", _menuMap);
+                _desiredMap = (byte)_menuMap;
                 PlayerPrefs.Save();
                 StartClientMode(_menuIp.Trim(), port, IntArg("-tick", 30));
             }
-            GUI.Label(new Rect(x, 365, 480, 170),
+            // Harita seçimi (OYN-FR-070): sunucuda başka oyuncu yoksa maç bu haritada başlar
+            GUI.Label(new Rect(x, 365, 480, 30), "Savaş alanı", label);
+            for (var i = 0; i < MapCatalog.All.Length; i++)
+            {
+                var m = MapCatalog.All[i];
+                var bw = 480f / MapCatalog.All.Length;
+                var old = GUI.backgroundColor;
+                if (i == _menuMap) GUI.backgroundColor = new Color(1f, 0.8f, 0.2f);
+                if (GUI.Button(new Rect(x + i * bw, 395, bw - 8, 64), $"{m.Name}\n{m.Size:0} m", new GUIStyle(btn) { fontSize = 20 })) _menuMap = i;
+                GUI.backgroundColor = old;
+            }
+            GUI.Label(new Rect(x, 470, 480, 140),
                 (Application.isMobilePlatform
                     ? "Sol: hareket   Sağ: sürükleyerek bakış ve açı\nATEŞ düğmesi   Seçiciyi kaydır: mühimmat\n"
                     : "WASD: hareket   Fare: nişan   Sol tık: ateş\nQ / E / 1–4: mühimmat   V: kamera   Esc: çık\n") + _status, label);
@@ -209,7 +232,7 @@ namespace Knockheads.Net
                     if (_play)
                     {
                         while (Head.All.Count == 0) yield return null;
-                        Head.All[0].RequestControlRpc();
+                        Head.All[0].RequestControlRpc(DesiredMap);
                     }
                     yield break;
                 }
@@ -228,7 +251,7 @@ namespace Knockheads.Net
             Debug.Log($"[Client] yerel mermi {Projectile.AliveCount}, kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}");
 
         void LogHead0() =>
-            Debug.Log($"[Server] kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}, paket {HeadSync.LastPacketBytes} B, mermi {Projectile.AliveCount}");
+            Debug.Log($"[Server] kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}, paket {HeadSync.LastPacketBytes} B, mermi {Projectile.AliveCount}, en hızlı {match.TakeMaxSpeed():0.0} m/sn");
 
         IEnumerator StopAfter(int seconds)
         {

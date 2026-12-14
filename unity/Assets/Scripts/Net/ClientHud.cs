@@ -31,6 +31,7 @@ namespace Knockheads.Net
             var w = Screen.width / scale - _insetLeft - insetRight;
             TouchControls.GuiWidth = Screen.width / scale;
             _groupOffsetX = _insetLeft;
+            if (Scope.Active) DrawScope(Screen.width / scale); // tüm ekran, göstergenin altında
             GUI.BeginGroup(new Rect(_insetLeft, 0f, w, 720f));
             DrawHud(w, scale);
             GUI.EndGroup();
@@ -68,7 +69,7 @@ namespace Knockheads.Net
             var pitch = own.TryGetComponent<OwnerPrediction>(out var pred) ? pred.Pitch : 0f;
             GUI.Label(new Rect(16, 72, 400, 30), $"Atış açısı {pitch:0}°", _small);
             DrawMagazines(own, pred, w, scale);
-            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            if (CameraFollow.Current == CameraFollow.Mode.Chase && !Scope.Active)
             {
                 // nişangah: koyu gölgeli, açık zeminde de görünsün
                 GUI.color = Color.black;
@@ -100,8 +101,8 @@ namespace Knockheads.Net
             if (!TouchControls.Enabled)
             GUI.Label(new Rect(16, 656, w - 32, 24),
                 CameraFollow.Current == CameraFollow.Mode.Chase
-                    ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Tekerlek / Q-E / sağ tık / 1-4: mühimmat   V: yukarıdan   Esc: çık"
-                    : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Q-E / sağ tık / 1-4 / seçiciyi sürükle: mühimmat   V: takip   Esc: çık", _small);
+                    ? "Takip kamerası — WASD: hareket   Fare: dön / açı   Sol tık: ateş   Sağ tık: dürbün   Tekerlek / Q-E / 1-4: mühimmat   V: yukarıdan   Esc: çık"
+                    : "Yukarıdan — WASD: hareket   Fare: nişan   Tekerlek: açı   Sol tık: ateş   Sağ tık: dürbün   Q-E / 1-4 / seçiciyi sürükle: mühimmat   V: takip   Esc: çık", _small);
         }
 
         /// <summary>Fare göstergenin tıklanabilir bir öğesinin üzerinde mi (oradaki tık ateş sayılmaz).</summary>
@@ -219,6 +220,16 @@ namespace Knockheads.Net
             Ring(fire, fireR - 4f, 4f, 1, 1, new Color(1f, 1f, 1f, held ? 1f : 0.7f), 0f);
             GUI.Label(new Rect(fire.x - fireR, fire.y - 16f, fireR * 2, 32f), "ATEŞ", _smallCenterDark);
 
+            // dürbün düğmesi: ateş düğmesinin sol üstünde (KNT-FR-040)
+            var scope = new Vector2(fire.x - 112f, fire.y - 52f);
+            const float scopeR = 34f;
+            TouchControls.ScopeButton = Outer(new Rect(scope.x - scopeR - 6f, scope.y - scopeR - 6f, scopeR * 2 + 12f, scopeR * 2 + 12f));
+            Disc(scope, scopeR, Scope.Active ? new Color(0.2f, 0.6f, 0.3f, 0.85f) : new Color(0f, 0f, 0f, 0.45f));
+            Ring(scope, scopeR - 3f, 3f, 1, 1, new Color(1f, 1f, 1f, 0.7f), 0f);
+            Fill(new Rect(scope.x - 14f, scope.y - 1f, 28f, 2f), new Color(1f, 1f, 1f, 0.8f));
+            Fill(new Rect(scope.x - 1f, scope.y - 14f, 2f, 28f), new Color(1f, 1f, 1f, 0.8f));
+            GUI.Label(new Rect(scope.x - scopeR, scope.y + scopeR - 2f, scopeR * 2, 20f), Scope.Active ? $"{Scope.Zoom:0}×" : "dürbün", _smallCenter);
+
             // kamera düğmesi: sağ üst
             var cam = new Rect(w - 130f, 16f, 114f, 36f);
             TouchControls.CameraButton = Outer(cam);
@@ -303,7 +314,89 @@ namespace Knockheads.Net
             GUI.matrix = old;
         }
 
-        static Texture2D _disc;
+        static Texture2D _disc, _scopeMask;
+
+        /// <summary>
+        /// Dürbün görünümü (KNT-FR-040): dairesel görüş, dışı karanlık; ince artı çizgileri ve kalın kenar direkleri,
+        /// her 30 pikselde bir mil noktası, ortada kırmızı nokta. Altta mesafe (bakılan yöndeki ilk engel ya da kafa),
+        /// yakınlaşma ve mühimmat. Nişan rakip kafadaysa nişangâh kırmızılaşır.
+        /// </summary>
+        void DrawScope(float fullW)
+        {
+            const float R = 330f;           // görüş dairesi yarıçapı (gösterge pikseli)
+            var c = new Vector2(fullW / 2f, 360f);
+            if (_scopeMask == null)
+            {
+                const int size = 256;
+                _scopeMask = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[size * size];
+                for (var y = 0; y < size; y++)
+                for (var x = 0; x < size; x++)
+                {
+                    var d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(size / 2f, size / 2f)) / (size / 2f);
+                    // içi saydam, kenarda koyu halka, dışı siyah
+                    var a = Mathf.Clamp01((d - 0.93f) / 0.05f);
+                    px[y * size + x] = new Color32(0, 0, 0, (byte)(a * 255));
+                }
+                _scopeMask.SetPixels32(px);
+                _scopeMask.Apply();
+            }
+            GUI.DrawTexture(new Rect(c.x - R, c.y - R, R * 2f, R * 2f), _scopeMask);
+            Fill(new Rect(0f, 0f, c.x - R + 1f, 720f), Color.black);
+            Fill(new Rect(c.x + R - 1f, 0f, fullW - (c.x + R) + 1f, 720f), Color.black);
+            Fill(new Rect(c.x - R, 0f, R * 2f, c.y - R + 1f), Color.black);
+            Fill(new Rect(c.x - R, c.y + R - 1f, R * 2f, 720f - (c.y + R) + 1f), Color.black);
+
+            // bakılan yöndeki ilk şey: mesafe ve rakip kafa mı
+            var distance = -1f;
+            var onEnemy = false;
+            var cam = Camera.main;
+            Head own = null;
+            foreach (var h in Head.All) if (h.IsOwner) { own = h; break; }
+            if (cam != null && Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 300f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                distance = hit.distance;
+                var head = hit.collider.GetComponentInParent<Head>();
+                onEnemy = head != null && own != null && head.Team.Value != own.Team.Value && head.Alive.Value;
+            }
+
+            var line = onEnemy ? new Color(1f, 0.25f, 0.2f, 0.95f) : new Color(0.05f, 0.05f, 0.05f, 0.9f);
+            const float gap = 16f, thin = 1.5f, thick = 5f;
+            var post = R * 0.55f;
+            // ince çizgiler
+            Fill(new Rect(c.x - post, c.y - thin / 2f, post - gap, thin), line);
+            Fill(new Rect(c.x + gap, c.y - thin / 2f, post - gap, thin), line);
+            Fill(new Rect(c.x - thin / 2f, c.y - post, thin, post - gap), line);
+            Fill(new Rect(c.x - thin / 2f, c.y + gap, thin, post - gap), line);
+            // kalın kenar direkleri (üst hariç)
+            Fill(new Rect(c.x - R, c.y - thick / 2f, R - post, thick), line);
+            Fill(new Rect(c.x + post, c.y - thick / 2f, R - post, thick), line);
+            Fill(new Rect(c.x - thick / 2f, c.y + post, thick, R - post), line);
+            // mil noktaları
+            for (var i = 1; i * 30f < post; i++)
+            {
+                var o = i * 30f;
+                var r = i % 5 == 0 ? 3.5f : 2.2f;
+                Disc(new Vector2(c.x - o, c.y), r, line);
+                Disc(new Vector2(c.x + o, c.y), r, line);
+                Disc(new Vector2(c.x, c.y + o), r, line);
+                Disc(new Vector2(c.x, c.y - o), r, line);
+            }
+            // merkez
+            Disc(c, 2.5f, new Color(1f, 0.15f, 0.1f, 1f));
+
+            var sel = OwnerPrediction.SelectedWeapon;
+            var info = $"{Scope.Zoom:0}×   {(distance >= 0f ? $"{distance:0} m" : "— m")}   {AmmoConfig.Types[sel].Name}";
+            if (own != null)
+            {
+                var m = own.Magazine.Value;
+                info += m.ReloadEnd(sel) > 0f ? "  dolduruluyor" : $"  {m.Rounds(sel)}/{m.Capacity(sel)}";
+            }
+            GUI.color = onEnemy ? new Color(1f, 0.4f, 0.35f) : new Color(0.85f, 1f, 0.85f);
+            // alt direğin sağında (direğe binmesin)
+            GUI.Label(new Rect(c.x + 14f, c.y + R * 0.62f, 300f, 24f), info, _small);
+            GUI.color = Color.white;
+        }
 
         static void Disc(Vector2 c, float radius, Color color)
         {

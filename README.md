@@ -19,7 +19,15 @@ Derleme (`PrototypeBuilder.BuildMac`) sonrası yerel sunucu ve grafik istemci bi
 tools/oyna.sh
 ```
 
-- 20 kafadan biri sana verilir, kalan 19'u bot. Sol tık ateş, sağ tık ağır mermi (maçta 5), Esc çıkış.
+- Kafalardan biri sana verilir, kalanlar bot. Sol tık ateş, sağ tık (basılı) dürbün, Esc çıkış.
+- Savaş alanları (YGD OYN-FR-060…080): Küçük Meydan 60 m, Orta Vadi 90 m (varsayılan), Büyük Ova 120 m; her
+  haritanın engel ve rampa yerleşimi sabittir. Seçim: bağlantı ekranında ya da `tools/oyna.sh -map buyuk`
+  (`kucuk` / `orta` / `buyuk`). Sunucuda başka oyuncu yoksa maç istenen haritada baştan başlar.
+- İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile
+  12 m/sn'ye kadar hızlanır; yön değişince seyir hızına iner, bırakınca yavaşlar (zemin katsayısı sınıra da uygulanır).
+- Dürbün (KNT-FR-040): sağ tık basılıyken kafanın gözünden yakınlaşır (Gelişmiş'te 4×, diğerlerinde 2×); mil
+  noktalı nişangâh, mesafe ve şarjör; rakip kafaya nişan alınca kırmızılaşır. Bakış hassasiyeti yakınlaşmayla azalır,
+  hareket %60'a düşer.
 - **V** iki kamera arasında geçer:
   - Yukarıdan: WASD dünya eksenleri, fare nişan noktası, fare tekerleği atış açısı.
   - Takip (kafanın arkasından/üstünden): fare yatayda döndürür, dikeyde atış açısı (0–45°), W ileri.
@@ -35,7 +43,7 @@ tools/oyna.sh
   `-ammo0` … `-ammo3` (kapasite, aralık ms, doldurma ms).
 - Mühimmat seçici (sağ alt): ortada seçili mühimmatın şarjörü (dolu dilimler, ortada kalan atış; doldururken sarı
   yay ve kalan saniye), yanlarda önceki/sonraki mühimmat. Seçim: fareyle sağa sola sürükle ya da yandaki halkaya
-  tıkla (yukarıdan görünüm), takip kamerasında tekerlek; her iki modda `Q` önceki, `E` / sağ tık sonraki,
+  tıkla (yukarıdan görünüm), takip kamerasında tekerlek; her iki modda `Q` önceki, `E` sonraki,
   `1`–`4` doğrudan. Sol tık seçili mühimmatla ateş eder; ağır hakkı bitince atlanır. Değerleri derlemeden denemek için: `tools/oyna.sh -ammo0 8,200,2000 -ammo1 1,0,3000`
   (kapasite, aralık ms, doldurma ms; sunucu okur).
 - Gecikmeli ağı denemek için: `tools/oyna.sh -latency 150 -jitter 20 -loss 3`
@@ -67,7 +75,8 @@ simülatör Mac'teki sunucuya 127.0.0.1 ile bağlanır.
 
 Dokunmatik kontroller: ekranın sol kısmı yüzen hareket çubuğu (dokunduğun yer merkez), sağ kısmı sürükleyerek bakış
 yönü ve atış açısı, **ATEŞ** düğmesi (basılı tutarken sürüklersen nişan da döner), mühimmat seçicisini sağa sola
-kaydır ya da yandaki halkaya dokun, sağ üstteki düğme kamerayı değiştirir. Telefonda takip kamerasıyla başlar.
+kaydır ya da yandaki halkaya dokun, ATEŞ'in sol üstündeki düğme dürbünü açar / kapatır, sağ üstteki düğme
+kamerayı değiştirir. Harita bağlantı ekranında seçilir. Telefonda takip kamerasıyla başlar.
 Masaüstünde denemek için `tools/oyna.sh -touch` (fare tek parmak gibi davranır).
 
 ## Yerel Nakama

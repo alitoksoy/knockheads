@@ -10,7 +10,7 @@ namespace Knockheads.Net
     /// Sunucudan her istemciye, her tick'te tek, sıkıştırılmış ve güvenilmez bir mesaj (TAK-003 optimizasyon 2, bant iyileştirmesi):
     /// <code>
     /// [ushort tick]
-    /// [byte n] n × kafa (bit düzeyinde): slot 5 | x 13 | z 13 (cm, ±40,95 m) | zeminde mi 1 [+ y 16 cm]
+    /// [byte n] n × kafa (bit düzeyinde): slot 5 | x 14 | z 14 (cm, ±81,9 m; 120 m harita için) | zeminde mi 1 [+ y 16 cm]
     ///          — yalnız hareket edenler, her 10 tick'te hepsi; zemindeki kafa 4 bayt
     /// [byte var]  varsa sahip durumu (bit): sıra 16 | konum 3×14 cm | hız 3×11 (5 cm/sn) | canlı 1
     /// [byte m] m × mermi olayı (bit): tür 2 | mühimmat 2 | çarpma türü 2 | id 16 | zaman 8 (2 ms, tick'e göre) + türe göre:
@@ -166,7 +166,7 @@ namespace Knockheads.Net
             }
 
             // Olaylar: geçen tick'tekilerin ikinci kopyası + yeniler (bütçe aşılırsa yeniler sonraki tick'e kalır)
-            var headBytes = 3 + _headsThisTick.Count * 6;
+            var headBytes = 3 + _headsThisTick.Count * 7; // kafa başına ≤ 50 bit
             var budget = MaxPacketBytes - headBytes - 16 - 1;
             _sendThisTick.Clear();
             var used = 0;
@@ -192,8 +192,8 @@ namespace Knockheads.Net
                     {
                         var ground = q.y == GroundYCm;
                         Bits(ref bw, slot, 5);
-                        Signed(ref bw, q.x, 13);
-                        Signed(ref bw, q.z, 13);
+                        Signed(ref bw, q.x, 14);
+                        Signed(ref bw, q.z, 14);
                         Bits(ref bw, ground ? 1u : 0u, 1);
                         if (!ground) Signed(ref bw, q.y, 16);
                     }
@@ -358,8 +358,8 @@ namespace Knockheads.Net
                 for (var i = 0; i < count; i++)
                 {
                     var slot = (byte)ReadBits(ref br, 5);
-                    var x = ReadSigned(ref br, 13);
-                    var z = ReadSigned(ref br, 13);
+                    var x = ReadSigned(ref br, 14);
+                    var z = ReadSigned(ref br, 14);
                     var y = ReadBits(ref br, 1) == 1 ? GroundYCm : ReadSigned(ref br, 16);
                     heads[i] = (slot, new Vector3(x, y, z) / CmPerMeter);
                 }

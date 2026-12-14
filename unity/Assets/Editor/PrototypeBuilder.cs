@@ -17,7 +17,6 @@ namespace Knockheads.EditorTools
     {
         const string Root = "Assets/Prototype";
         const string ScenePath = "Assets/Scenes/Prototype.unity";
-        const float ArenaSize = 60f;
 
         [MenuItem("Knockheads/Prototip sahnesini üret")]
         public static void BuildScene()
@@ -56,8 +55,16 @@ namespace Knockheads.EditorTools
             var cam = Camera.main!;
             cam.transform.SetPositionAndRotation(new Vector3(0, 45, -40), Quaternion.Euler(50, 0, 0));
 
-            BuildArena();
-            var spawns = new[] { Marker("Spawn_Team0", new Vector3(0, 0, -25)), Marker("Spawn_Team1", new Vector3(0, 0, 25)) };
+            // Arena sahnede değil, çalışma anında harita tanımından kurulur (OYN-FR-060); burada yalnız malzemeler
+            var arenaGo = new GameObject("ArenaBuilder");
+            var arena = arenaGo.AddComponent<ArenaBuilder>();
+            SetArray(arena, "groundMaterials", new Object[]
+            {
+                Mat("Ground_Earth", new Color(0.45f, 0.32f, 0.2f)), Mat("Ground_Rock", new Color(0.5f, 0.5f, 0.5f)),
+                Mat("Ground_Desert", new Color(0.9f, 0.8f, 0.5f)), Mat("Ground_Water", new Color(0.3f, 0.55f, 0.8f)),
+            });
+            Set(arena, "wallMaterial", Mat("Wall", new Color(0.25f, 0.25f, 0.3f)));
+            Set(arena, "obstacleMaterial", Mat("Obstacle", new Color(0.6f, 0.6f, 0.55f)));
 
             var netGo = new GameObject("Network");
             var nm = netGo.AddComponent<NetworkManager>();
@@ -66,7 +73,6 @@ namespace Knockheads.EditorTools
 
             var match = netGo.AddComponent<MatchManager>();
             Set(match, "headPrefab", headPrefab.GetComponent<Head>());
-            SetArray(match, "teamSpawns", spawns);
             SetArray(match, "teamMaterials", new Object[] { team0, team1 });
 
             var bootstrap = netGo.AddComponent<Bootstrap>();
@@ -172,7 +178,7 @@ namespace Knockheads.EditorTools
             var go = Sphere("Head", bouncy, mat);
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 1f;
-            rb.linearDamping = 0.5f;
+            rb.linearDamping = GameConfig.HeadDamping;
             rb.angularDamping = 0.5f;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             rb.freezeRotation = true;
@@ -214,74 +220,7 @@ namespace Knockheads.EditorTools
 
         // --- arena ---
 
-        static void BuildArena()
-        {
-            var arena = new GameObject("Arena").transform;
-            var half = ArenaSize / 2f;
-            var q = ArenaSize / 2f;
-
-            // Dört zemin bölgesi (OYN-FR-030)
-            Ground(arena, GroundType.Earth, new Vector3(-q / 2, -0.5f, -q / 2), new Color(0.45f, 0.32f, 0.2f));
-            Ground(arena, GroundType.Rock, new Vector3(q / 2, -0.5f, -q / 2), new Color(0.5f, 0.5f, 0.5f));
-            Ground(arena, GroundType.Desert, new Vector3(-q / 2, -0.5f, q / 2), new Color(0.9f, 0.8f, 0.5f));
-            Ground(arena, GroundType.Water, new Vector3(q / 2, -0.5f, q / 2), new Color(0.3f, 0.55f, 0.8f));
-
-            // Dış duvarlar (OYN-FR-010)
-            var wallMat = Mat("Wall", new Color(0.25f, 0.25f, 0.3f));
-            Box(arena, "Wall_N", new Vector3(0, 1.5f, half + 0.5f), new Vector3(ArenaSize + 2, 3, 1), wallMat);
-            Box(arena, "Wall_S", new Vector3(0, 1.5f, -half - 0.5f), new Vector3(ArenaSize + 2, 3, 1), wallMat);
-            Box(arena, "Wall_E", new Vector3(half + 0.5f, 1.5f, 0), new Vector3(1, 3, ArenaSize), wallMat);
-            Box(arena, "Wall_W", new Vector3(-half - 0.5f, 1.5f, 0), new Vector3(1, 3, ArenaSize), wallMat);
-
-            // Engeller ve rampalar (OYN-FR-020); sabit tohum, her derlemede aynı yerleşim
-            var obstacleMat = Mat("Obstacle", new Color(0.6f, 0.6f, 0.55f));
-            var rng = new System.Random(42);
-            for (var i = 0; i < 14; i++)
-            {
-                var size = new Vector3(Range(rng, 1.5f, 4f), Range(rng, 1f, 2.5f), Range(rng, 1.5f, 4f));
-                var pos = new Vector3(Range(rng, -22f, 22f), size.y / 2, Range(rng, -14f, 14f));
-                Box(arena, $"Obstacle_{i}", pos, size, obstacleMat);
-            }
-            Ramp(arena, "Ramp_A", new Vector3(-10, 0.6f, 0), obstacleMat, 20f);
-            Ramp(arena, "Ramp_B", new Vector3(10, 0.6f, 0), obstacleMat, -20f);
-        }
-
-        static void Ground(Transform parent, GroundType type, Vector3 center, Color color)
-        {
-            var q = ArenaSize / 2f;
-            var go = Box(parent, $"Ground_{type}", center, new Vector3(q, 1, q), Mat($"Ground_{type}", color));
-            go.AddComponent<GroundZone>().Type = type;
-            go.layer = Projectile.Layers.Ground; // istemci mermileri yalnız bu katmana çarpar
-        }
-
-        static void Ramp(Transform parent, string name, Vector3 pos, Material mat, float angle)
-        {
-            var go = Box(parent, name, pos, new Vector3(3, 0.4f, 7), mat);
-            go.transform.rotation = Quaternion.Euler(angle, 0, 0);
-        }
-
-        static GameObject Box(Transform parent, string name, Vector3 pos, Vector3 size, Material mat)
-        {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.SetParent(parent);
-            go.transform.position = pos;
-            go.transform.localScale = size;
-            go.GetComponent<Renderer>().sharedMaterial = mat;
-            go.isStatic = true;
-            return go;
-        }
-
-        static Transform Marker(string name, Vector3 pos)
-        {
-            var go = new GameObject(name);
-            go.transform.position = pos;
-            return go.transform;
-        }
-
         // --- yardımcılar ---
-
-        static float Range(System.Random rng, float min, float max) => (float)(min + rng.NextDouble() * (max - min));
 
         static Material Mat(string name, Color color)
         {

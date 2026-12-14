@@ -59,12 +59,33 @@ namespace Knockheads.Game
     /// </summary>
     public static class Movement
     {
+        /// <summary>
+        /// Bir fizik adımlık hız değişimi (sunucu ve istemci tahmini aynı formül). KRK-FR-060: yön tam basılıyken ve
+        /// kafa seyir hızına ulaşmışken o yönde hız <see cref="GameConfig.BoostAcceleration"/> ile
+        /// <see cref="GameConfig.BoostMaxSpeed"/>'e kadar artmaya devam eder. Yan hız çabuk düzeltilir; yön
+        /// değişince ileri hız seyir hızına iner (dönüşte hız kaybı). Bırakılınca fizik sönümüyle yavaşlar.
+        /// Durum yalnız hızdan okunur, ayrı bir sayaç yoktur (tahmin tutarlı kalır).
+        /// </summary>
         public static Vector3 VelocityChange(Vector3 velocity, Vector2 move, float groundFactor, float dt)
         {
             if (move.sqrMagnitude <= 0.01f) return Vector3.zero;
-            var wish = new Vector3(move.x, 0f, move.y) * (GameConfig.MaxSpeed * groundFactor);
+            var amount = Mathf.Clamp01(move.magnitude);
+            var dir = new Vector3(move.x, 0f, move.y).normalized;
             var horizontal = new Vector3(velocity.x, 0f, velocity.z);
-            return Vector3.ClampMagnitude(wish - horizontal, GameConfig.Acceleration * dt);
+            var along = Vector3.Dot(horizontal, dir);
+            var lateral = horizontal - dir * along;
+
+            var cruise = GameConfig.MaxSpeed * groundFactor * amount;
+            var target = cruise;
+            if (amount > 0.9f && along >= cruise * 0.95f)
+                // fizik sönümü (v · HeadDamping) her adımda hızı düşürür; hızlanmaya eklenerek telafi edilir
+                target = Mathf.Min(Mathf.Max(along, cruise) + (GameConfig.BoostAcceleration + along * GameConfig.HeadDamping) * dt,
+                    GameConfig.BoostMaxSpeed * groundFactor);
+
+            var step = GameConfig.Acceleration * dt;
+            var dAlong = Mathf.Clamp(target - along, -step, step);
+            var dLateral = Vector3.ClampMagnitude(-lateral, step);
+            return dir * dAlong + dLateral;
         }
 
         public static float GroundFactor(Vector3 position)

@@ -28,12 +28,23 @@ namespace Knockheads.Game
         {
             if (mode != Current) Debug.Log($"[Client] kamera: {mode}");
             Current = mode;
-            // Takip modunda fare imleci kilitlenir: fare yatay hareketi kafayı döndürür
-            // dokunmatikte imleç yok; masaüstü -touch denemesinde fare parmak yerine geçtiği için kilitlenmez
-            var lockCursor = mode == Mode.Chase && !TouchControls.Enabled;
+            RefreshCursor();
+        }
+
+        /// <summary>
+        /// Takip modunda ve dürbünde fare imleci kilitlenir: fare hareketi kafayı döndürür.
+        /// Dokunmatikte imleç yok; masaüstü -touch denemesinde fare parmak yerine geçtiği için kilitlenmez.
+        /// </summary>
+        public static void RefreshCursor()
+        {
+            var lockCursor = (Current == Mode.Chase || Scope.Active) && !TouchControls.Enabled;
             Cursor.lockState = lockCursor ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !lockCursor;
         }
+
+        const float EyeHeight = 0.35f;
+        float _baseFov = -1f;
+        Camera _cam;
 
         void Update()
         {
@@ -49,13 +60,29 @@ namespace Knockheads.Game
 
             if (own == null)
             {
-                transform.position = Vector3.SmoothDamp(transform.position, Overview, ref _velocity, SmoothTime);
+                // haritanın tamamı görünsün (OYN-FR-080: harita boyu değişir)
+                var k = ArenaBuilder.Current != null ? ArenaBuilder.Current.Size / 60f : 1f;
+                transform.position = Vector3.SmoothDamp(transform.position, Overview * k, ref _velocity, SmoothTime);
                 transform.rotation = Quaternion.LookRotation(-Overview, Vector3.up);
                 return;
             }
 
             // Elenince son yerde bekle; yeniden doğunca yeni konuma kay
             if (own.Alive.Value) _focus = own.transform.position;
+
+            // Dürbün: kafanın gözünden bakılan yöne ve atış açısına, yakınlaşarak (KNT-FR-040)
+            _cam ??= GetComponent<Camera>();
+            if (_baseFov < 0f) _baseFov = _cam.fieldOfView;
+            var targetFov = Scope.Active ? FovFor(_baseFov, Scope.Zoom) : _baseFov;
+            _cam.fieldOfView = Mathf.MoveTowards(_cam.fieldOfView, targetFov, 200f * Time.deltaTime);
+            _cam.nearClipPlane = Scope.Active ? 0.6f : 0.3f; // kendi kafasının içi görünmesin
+            if (Scope.Active && own.TryGetComponent<OwnerPrediction>(out var sp))
+            {
+                transform.position = _focus + Vector3.up * EyeHeight;
+                transform.rotation = Quaternion.Euler(-sp.Pitch, sp.Yaw, 0f);
+                _velocity = Vector3.zero;
+                return;
+            }
 
             if (Current == Mode.Chase && own.TryGetComponent<OwnerPrediction>(out var pred))
             {
@@ -71,5 +98,9 @@ namespace Knockheads.Game
             transform.position = Vector3.SmoothDamp(transform.position, _focus + TopDownOffset, ref _velocity, SmoothTime);
             transform.rotation = Quaternion.LookRotation(-TopDownOffset, Vector3.up);
         }
+
+        /// <summary>Yakınlaşma oranı için görüş açısı (dikey FOV, açı değil tanjant ölçeklenir).</summary>
+        public static float FovFor(float baseFov, float zoom) =>
+            2f * Mathf.Atan(Mathf.Tan(baseFov * 0.5f * Mathf.Deg2Rad) / zoom) * Mathf.Rad2Deg;
     }
 }

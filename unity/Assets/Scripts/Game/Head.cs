@@ -116,7 +116,12 @@ namespace Knockheads.Game
 
         /// <summary>Herhangi bir kafa üzerinden çağrılır; sunucu istemciye boştaki bir kafayı verir.</summary>
         [Rpc(SendTo.Server, RequireOwnership = false)]
-        public void RequestControlRpc(RpcParams rpcParams = default) => Match?.AssignPlayer(rpcParams.Receive.SenderClientId);
+        public void RequestControlRpc(byte desiredMap = 255, RpcParams rpcParams = default)
+        {
+            if (Match == null) return;
+            if (desiredMap != 255) Match.RequestMap(rpcParams.Receive.SenderClientId, desiredMap);
+            Match.AssignPlayer(rpcParams.Receive.SenderClientId);
+        }
 
         /// <summary>Girdi ve önceki iki girdi birlikte gönderilir; kaybolan paket sonrakiyle telafi edilir.</summary>
         [Rpc(SendTo.Server, Delivery = RpcDelivery.Unreliable)]

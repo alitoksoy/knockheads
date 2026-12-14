@@ -12,7 +12,6 @@ namespace Knockheads.Game
     public sealed class MatchManager : MonoBehaviour
     {
         [SerializeField] Head headPrefab;
-        [SerializeField] Transform[] teamSpawns;
         [SerializeField] Material[] teamMaterials;
 
         static readonly Vector3 HoldingArea = new(0f, -50f, 0f);
@@ -42,9 +41,40 @@ namespace Knockheads.Game
 
         Vector3 SpawnPoint(int team, int index)
         {
-            var basePos = teamSpawns[team].position;
+            var basePos = (ArenaBuilder.Current ?? MapCatalog.ById(MapCatalog.DefaultId)).Spawn(team);
             var offset = new Vector3((index % 5 - 2) * 1.6f, 0f, (index / 5) * 1.6f * (team == 0 ? 1f : -1f));
             return basePos + offset + Vector3.up * 0.6f;
+        }
+
+        /// <summary>
+        /// Oyuncunun harita isteği (OYN-FR-070, prototip: bağlanan oyuncu seçer). Sunucuda başka oyuncu yoksa maç
+        /// istenen haritada baştan başlar; varsa harita değişmez (maç sürerken harita değişmez).
+        /// </summary>
+        public void RequestMap(ulong clientId, byte mapId)
+        {
+            if (mapId >= MapCatalog.All.Length || ArenaBuilder.Current?.Id == mapId) return;
+            foreach (var h in _heads)
+                if (!h.IsOwnedByServer && h.OwnerClientId != clientId)
+                {
+                    Debug.Log($"[Server] harita isteği reddedildi: maçta başka oyuncu var");
+                    return;
+                }
+            ChangeMap(MapCatalog.ById(mapId));
+        }
+
+        public void ChangeMap(MapDef map)
+        {
+            ArenaBuilder.Instance.Build(map);
+            for (var t = 0; t < _kills.Length; t++) _kills[t] = 0;
+            TotalKills = 0;
+            for (var i = 0; i < _heads.Count; i++)
+            {
+                var h = _heads[i];
+                h.Kills.Value = 0;
+                h.Respawn(SpawnPoint(h.Team.Value, i / GameConfig.Teams));
+            }
+            Knockheads.Net.MapSync.Broadcast();
+            Debug.Log($"[Server] maç {map.Name} haritasında yeniden başladı");
         }
 
         /// <summary>İstemciye boştaki bir kafayı verir; takımlar sırayla doldurulur.</summary>
@@ -99,6 +129,20 @@ namespace Knockheads.Game
             yield return new WaitForSeconds(GameConfig.RespawnDelay);
             if (head != null && head.IsSpawned)
                 head.Respawn(SpawnPoint(head.Team.Value, Random.Range(0, GameConfig.PlayersPerTeam)));
+        }
+
+        /// <summary>Son kayıttan beri en hızlı kafanın yatay hızı (m/sn; hızlanma denetimi için).</summary>
+        public float TakeMaxSpeed() { var v = _maxSpeed; _maxSpeed = 0f; return v; }
+        float _maxSpeed;
+
+        void FixedUpdate()
+        {
+            foreach (var h in _heads)
+                if (h.Alive.Value)
+                {
+                    var v = h.Velocity; v.y = 0f;
+                    if (v.magnitude > _maxSpeed) _maxSpeed = v.magnitude;
+                }
         }
 
         void Update()

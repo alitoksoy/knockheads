@@ -398,6 +398,35 @@ sapması 0,15–0,35 (zorda 0,05–0,2), ağır olasılığı %2. Takım başın
 sahada ort. 31 / en çok 50 mermi; kolay 319 atış, ort. 17 / en çok 23 mermi. Oyun betikleri kolayı, ölçüm
 betikleri zoru kullanır. Mermi boyu (1 m çap) ve alan (60 m; konum kodlaması ±41 m) şimdilik değişmedi.
 
+## Savaş alanları, hızlanma ve dürbün (YGD v0.10, 14.12.2026)
+
+Telefon testinde alan dar ve mermi yoğun bulundu; kullanıcı daha büyük alan, sabit yerleşimli harita seçimi,
+ileri tutunca hızlanma ve dürbün gibi nişan istedi (YGD OYN-FR-060…080, KRK-FR-060, KNT-FR-040; AK-016…018).
+
+- **Haritalar** (`Maps.cs`): arena artık sahnede değil, çalışma anında harita tanımından kurulur
+  (`ArenaBuilder`). Küçük Meydan 60 m / 14 engel / 2 rampa, Orta Vadi 90 m / 30 / 4 (varsayılan),
+  Büyük Ova 120 m / 52 / 6; her haritanın tohumu sabit, zemin bölgeleri haritaya göre döner, doğuş bölgeleri
+  engelsiz. Sunucu `-map`; harita kimliği bağlanan istemciye güvenilir `kh.map` mesajıyla gider. Oyuncu bağlantı
+  ekranında (ya da `-map`) seçer; istek kontrol isteğiyle gelir, sunucuda başka oyuncu yoksa maç o haritada baştan
+  başlar (skorlar sıfırlanır, kafalar doğuşa).
+- **Kodlama:** kafa x/z 13 → 14 bit (±81,9 m); kafa başına ≤ 50 bit.
+- **Hızlanma** (`Movement.VelocityChange`, sunucu ve tahmin aynı formül): seyir 7 m/sn'ye ulaşıldıktan sonra
+  aynı yönde tam basılı tutuldukça 3 m/sn² ile 12 m/sn'ye kadar; yan hız ve yön değişimi 25 m/sn² ile düzeltilir,
+  ayrı sayaç yok (durum hızdan okunur). Fizik sönümü (0,5) hesapta telafi edilir.
+- **Dürbün** (`Scope.cs`): sağ tık basılı / dokunmatikte düğme. Kamera kafanın gözüne geçer, görüş açısı
+  yakınlaşmaya göre daralır (Gelişmiş 4×, diğerleri 2×), bakış hassasiyeti aynı oranda azalır, hareket %60.
+  Nişangâh: dairesel görüş, ince artı ve kalın kenar direkleri, 30 pikselde bir mil noktası, kırmızı merkez,
+  altta yakınlaşma / mesafe / şarjör; rakip kafaya nişanda kırmızı.
+
+Ölçüm (tick 30, ağ koşulu yok, takım başına 10 zor bot + 4 otomatik istemci, Büyük Ova): 44,3 kbps/istemci,
+paket ort. 185 B; kendi kafa tahmin hatası ort. 2,6 cm; mermi hatası ort. 0,55 m, en çok 6,1 m; istisna yok.
+Harita isteği: sunucu Orta Vadi ile açıldı, istemci `-map kucuk` istedi → maç Küçük Meydan'da yeniden başladı,
+istemci de aynı haritayı kurdu. Sunucuda en hızlı kafa 13–16 m/sn (12 m/sn sınırına mermi itmesi eklenir).
+
+iOS Simülatöründe: bağlantı ekranında harita seçimi, Büyük Ova'ya bağlanma, dürbün düğmesi (2×, mesafe ve şarjör)
+doğrulandı. Bulunan hata: arena çalışma anında kurulunca sahnede `BoxCollider` kalmadığı için iOS kod budaması
+sınıfı silmiş, istemcide engellerin çarpıştırıcısı yoktu; `Assets/link.xml` ile korunuyor.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

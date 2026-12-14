@@ -11,6 +11,7 @@ namespace Knockheads.Game
     /// <item>Ateş düğmesi: basılı tutunca ateş; parmak düğmeden kaydırılırsa nişan da döner.</item>
     /// <item>Mühimmat seçici: sağa sola kaydırınca sıradaki tür; yandaki halkaya dokununca o tür.</item>
     /// <item>Kamera düğmesi: takip / yukarıdan görünüm.</item>
+    /// <item>Dürbün düğmesi: dokununca odaklı nişan açılır / kapanır (KNT-FR-040).</item>
     /// <item>Sağ kısmın geri kalanı: sürükleyerek bakış yönü (yatay) ve atış açısı (dikey).</item>
     /// </list>
     /// Konumlar gösterge koordinatlarındadır (ekran yüksekliği 720 kabul edilir, sol üst köşe 0,0).
@@ -35,16 +36,16 @@ namespace Knockheads.Game
         public static Vector2 JoystickKnob { get; private set; }
         static float _yaw, _pitch;
         static int _cycle, _select = -1;
-        static bool _toggleCamera;
+        static bool _toggleCamera, _toggleScope;
 
         // ClientHud'un bildirdiği yerler (gösterge koordinatı)
         public static Vector2 FireCenter;
         public static float FireRadius;
-        public static Rect CameraButton, SelectorArea;
+        public static Rect CameraButton, ScopeButton, SelectorArea;
         public static readonly List<(Rect rect, int weapon)> SelectorTargets = new();
         public static float GuiWidth = 1280f;
 
-        enum Role { None, Joystick, Fire, Look, Selector, Camera }
+        enum Role { None, Joystick, Fire, Look, Selector, Camera, Scope }
 
         struct Finger
         {
@@ -61,6 +62,7 @@ namespace Knockheads.Game
         public static int ConsumeCycle() { var v = _cycle; _cycle = 0; return v; }
         public static int ConsumeSelect() { var v = _select; _select = -1; return v; }
         public static bool ConsumeCameraToggle() { var v = _toggleCamera; _toggleCamera = false; return v; }
+        public static bool ConsumeScopeToggle() { var v = _toggleScope; _toggleScope = false; return v; }
 
         void Awake() => Input.simulateMouseWithTouches = false; // dokunuş fare tıkı sayılmasın (ateş yalnız düğmeden)
 
@@ -110,6 +112,7 @@ namespace Knockheads.Game
                 case TouchPhase.Began:
                     _fingers[id] = new Finger { Role = RoleAt(p), Start = p, Last = p };
                     if (_fingers[id].Role == Role.Camera) _toggleCamera = true;
+                    if (_fingers[id].Role == Role.Scope) _toggleScope = true;
                     break;
 
                 case TouchPhase.Moved:
@@ -120,8 +123,9 @@ namespace Knockheads.Game
                     {
                         case Role.Look:
                         case Role.Fire: // ateş ederken nişan da alınabilir
-                            _yaw += delta.x * YawPerPixel;
-                            _pitch -= delta.y * PitchPerPixel;
+                            // dürbünde hassasiyet yakınlaşmayla azalır (KNT-FR-040)
+                            _yaw += delta.x * YawPerPixel / Scope.Zoom;
+                            _pitch -= delta.y * PitchPerPixel / Scope.Zoom;
                             break;
                         case Role.Selector:
                             var dx = p.x - f.Start.x;
@@ -150,6 +154,7 @@ namespace Knockheads.Game
         static Role RoleAt(Vector2 p)
         {
             if (CameraButton.Contains(p)) return Role.Camera;
+            if (ScopeButton.Contains(p)) return Role.Scope;
             if (SelectorArea.Contains(p)) return Role.Selector;
             if (FireRadius > 0f && (p - FireCenter).sqrMagnitude <= FireRadius * FireRadius) return Role.Fire;
             if (p.x < GuiWidth * 0.45f) return Role.Joystick;

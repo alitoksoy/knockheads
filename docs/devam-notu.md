@@ -1,18 +1,23 @@
-# Devam notu (11.12.2026)
+# Devam notu (14.12.2026)
 
 Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YGD v0.9, YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında, github.com/alitoksoy/knockheads (private) ile eşit; push yalnız kullanıcı isteyince.
   TAK-003 prototipi, TAK-012, tahmin + uzlaştırma, grafik istemci (`tools/oyna.sh`), şarjör ve 4 mühimmat,
-  kaydırmalı seçici, dokunmatik kontroller (iPhone derlemesi henüz denenmedi).
+  kaydırmalı seçici, dokunmatik kontroller (iPhone'da çalışıyor), 3 harita, hızlanma, dürbün.
 - ERP deposu (`../../erp`): hiç commit yok; `compose.yaml` içinde `name: yz_workspace` var.
 - Git kimliği ve SSH anahtarı (~/sshAliToksoy, parolalı; kullanıcı ssh-add ile açar) yalnız bu depo için tanımlı.
 - Ölçüm sonuçları ve yeniden çalıştırma: `docs/prototip-tak003.md`.
 
 ## Açık işler (öneri sırası)
+
+-2. **Haritalar, hızlanma, dürbün (14.12.2026, prototipte):** 3 sabit harita (60/90/120 m), bağlantı ekranında
+   seçim; ileri tutunca 12 m/sn'ye hızlanma; sağ tık / düğmeyle dürbün (2×, Gelişmiş 4×). Değerler AK-016…018'de
+   öneri; kullanıcının telefonda denemesi ve geri bildirimi bekleniyor. YTD'ye işlenmedi (harita tanımı ve
+   `kh.map` mesajı, 14 bit konum).
 
 -1. **Mobil (sürüyor):** dokunmatik kontroller iOS Simülatöründe doğrulandı (ateş, kaydırma, bakış, kamera
    düğmesi, hareket çubuğu). 14.12.2026: kullanıcının iPhone 15 Pro Max'ine (iOS 27.2.1) Xcode 26.5 ile

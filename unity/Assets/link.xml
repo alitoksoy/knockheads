@@ -1,0 +1,10 @@
+<!-- Arena çalışma anında kurulduğu için (ArenaBuilder, GameObject.CreatePrimitive) sahnede çarpıştırıcı yok;
+     IL2CPP / kod budaması fizik sınıflarını silmesin. -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+    <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all"/>
+    <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+  </assembly>
+</linker>

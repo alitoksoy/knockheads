@@ -107,13 +107,14 @@ namespace Knockheads.Game
                 Yaw += TouchControls.ConsumeYaw();
                 Pitch = Mathf.Clamp(Pitch + TouchControls.ConsumePitch(), 0f, GameConfig.MaxAimPitch);
             }
-            else if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            else if (CameraFollow.Current == CameraFollow.Mode.Chase || Human && Scope.Active)
             {
-                // Fare her karede okunur (fizik adımında okunursa hareket kaybolur)
+                // Fare her karede okunur (fizik adımında okunursa hareket kaybolur); dürbünde hassasiyet yakınlaşmayla azalır
                 if (Human)
                 {
-                    Yaw += Input.GetAxis("Mouse X") * MouseSensitivity;
-                    Pitch = Mathf.Clamp(Pitch + Input.GetAxis("Mouse Y") * MouseSensitivity, 0f, GameConfig.MaxAimPitch);
+                    var sens = MouseSensitivity / Scope.Zoom;
+                    Yaw += Input.GetAxis("Mouse X") * sens;
+                    Pitch = Mathf.Clamp(Pitch + Input.GetAxis("Mouse Y") * sens, 0f, GameConfig.MaxAimPitch);
                 }
                 else Yaw = Mathf.MoveTowardsAngle(Yaw, Quaternion.LookRotation(AimDirection).eulerAngles.y, 180f * Time.deltaTime);
             }
@@ -121,7 +122,7 @@ namespace Knockheads.Game
             if (Human && !TouchControls.Enabled && CameraFollow.Current == CameraFollow.Mode.TopDown)
                 Pitch = Mathf.Clamp(Pitch + Input.mouseScrollDelta.y * 5f, 0f, GameConfig.MaxAimPitch);
 
-            if (Human) UpdateWeaponSelection();
+            if (Human) { UpdateWeaponSelection(); Scope.UpdateInput(); }
 
             if (!_active) return;
             _visualOffset *= Mathf.Exp(-Time.deltaTime / SmoothTime);
@@ -254,7 +255,7 @@ namespace Knockheads.Game
                 if (pick >= 0) SelectWeapon(pick);
             }
             if (Input.GetKeyDown(KeyCode.Q)) CycleWeapon(-1);
-            if (Input.GetKeyDown(KeyCode.E) || Input.GetMouseButtonDown(1)) CycleWeapon(1);
+            if (Input.GetKeyDown(KeyCode.E)) CycleWeapon(1); // sağ tık dürbün (KNT-FR-040)
             if (CameraFollow.Current == CameraFollow.Mode.Chase && Mathf.Abs(Input.mouseScrollDelta.y) > 0.1f)
                 CycleWeapon(Input.mouseScrollDelta.y > 0 ? -1 : 1);
             if (!CanUse(SelectedWeapon)) SelectedWeapon = AmmoConfig.Basic;
@@ -282,17 +283,17 @@ namespace Knockheads.Game
                     move = new Vector2(w.x, w.z);
                 }
                 AimDirection = yawQ * Vector3.forward;
-                return InputFrame.Create(move, AimDirection, TouchControls.FireHeld, SelectedWeapon, Pitch);
+                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, TouchControls.FireHeld, SelectedWeapon, Pitch);
             }
 
-            if (CameraFollow.Current == CameraFollow.Mode.Chase)
+            if (CameraFollow.Current == CameraFollow.Mode.Chase || Scope.Active)
             {
-                // Takip: hareket kameraya göre (W ileri), nişan bakılan yön
+                // Takip ve dürbün: hareket kameraya göre (W ileri), nişan bakılan yön; dürbünde yavaş
                 var yaw = Quaternion.Euler(0f, Yaw, 0f);
                 var world = yaw * new Vector3(move.x, 0f, move.y);
                 move = new Vector2(world.x, world.z);
                 AimDirection = yaw * Vector3.forward;
-                return InputFrame.Create(move, AimDirection, FirePressed, SelectedWeapon, Pitch);
+                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, FirePressed, SelectedWeapon, Pitch);
             }
 
             var cam = Camera.main;

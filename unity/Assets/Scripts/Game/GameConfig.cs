@@ -13,6 +13,10 @@ namespace Knockheads.Game
         // Hareket
         public const float MaxSpeed = 7f;          // m/sn, toprak zeminde
         public const float Acceleration = 25f;     // m/sn²
+        // KRK-FR-060 (ilk değerler, AK-017): seyir hızından sonra ileri tutuldukça yavaş hızlanma
+        public const float BoostMaxSpeed = 12f;    // m/sn, toprak zeminde üst sınır
+        public const float BoostAcceleration = 3f; // m/sn²; 7 → 12 m/sn ≈ 1,7 sn
+        public const float HeadDamping = 0.5f;     // kafanın fizik sönümü (prefab), hızlanma hesabında telafi edilir
 
         // Atış ve fizik (YGD FZK-FR-010…040)
         public const float ProjectileSpeed = 20f;
