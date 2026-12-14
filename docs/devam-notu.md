@@ -15,8 +15,9 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 ## Açık işler (öneri sırası)
 
 -1. **Mobil (sürüyor):** dokunmatik kontroller iOS Simülatöründe doğrulandı (ateş, kaydırma, bakış, kamera
-   düğmesi, hareket çubuğu). Telefon için Xcode projesi `unity/Builds/iOS`; kullanıcı Xcode'da Apple hesabıyla
-   imzalayıp iPhone'a yükleyecek, `tools/sunucu.sh` ile oynayacak. README "Telefonda oynamak".
+   düğmesi, hareket çubuğu). 14.12.2026: kullanıcının iPhone 15 Pro Max'ine (iOS 27.2.1) Xcode 26.5 ile
+   imzalı derlenip yüklendi (Personal Team P64PGX6PNA). Yeniden yükleme: `tools/iphone.sh`; sunucu `tools/sunucu.sh`.
+   Sıradaki: kullanıcının telefonda oynayıp kontrol hissi hakkında geri bildirimi.
 
 0. Şarjör prototipte (AmmoConfig, -ammo0/-ammo1), halka göstergeli. Temel 8 / 200 ms oyunla onaylandı;
    doldurma süresi ve ağır değerleri için AK-015 açık.

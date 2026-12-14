@@ -45,19 +45,20 @@ tools/oyna.sh
 
 ## Telefonda oynamak (iPhone, dokunmatik)
 
-Gerekenler (bir kez): App Store'dan Xcode (bir kez açıp lisansı kabul et, iOS bileşenini indir) ve Unity Hub →
-Installs → 6000.6.12f1 → Add modules → **iOS Build Support**. Telefon ve Mac aynı Wi-Fi'de olmalı.
+Bir kez gerekenler: Xcode (App Store) ve Unity Hub → Installs → 6000.6.12f1 → Add modules → **iOS Build
+Support**; Xcode → Settings → Accounts'ta Apple hesabı; iPhone'da Ayarlar → Gizlilik ve Güvenlik → Geliştirici
+Modu; projede bir kez Signing & Capabilities → Team seçimi (Personal Team). Telefon ve Mac aynı Wi-Fi'de olmalı.
 
-1. Xcode projesini üret (Builds/iOS):
-   `Unity -batchmode -quit -projectPath unity -buildTarget iOS -executeMethod Knockheads.EditorTools.PrototypeBuilder.BuildIOS`
-   (iOS Simülatörü için `-iosSimulator` ekle; Builds/iOSSimulator, ardından
-   `xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`;
-   simülatör Mac'teki sunucuya 127.0.0.1 ile bağlanır).
-2. `unity/Builds/iOS/Unity-iPhone.xcodeproj` dosyasını Xcode'da aç, Signing & Capabilities'te kendi Apple
-   hesabını (Personal Team) seç, telefonu kabloyla bağlayıp Run. Ücretsiz hesapla uygulama 7 gün çalışır; telefonda
-   Ayarlar → Genel → VPN ve Aygıt Yönetimi'nden geliştiriciye güven.
-3. Mac'te sunucuyu başlat: `tools/sunucu.sh` (adresi yazar). Telefonda bağlantı ekranına bu adresi gir; ilk
-   açılışta "Yerel Ağ" iznini ver.
+1. Telefonu kabloyla bağla, kilidini aç ve çalıştır: `tools/iphone.sh` (Unity → Xcode → imzalı derleme →
+   kurulum; ilk sefer 10–15 dk). Yalnız Xcode tarafı: `tools/iphone.sh -skipUnity`.
+2. İlk kurulumda telefonda Ayarlar → Genel → VPN ve Aygıt Yönetimi → geliştirici hesabı → Güven.
+   Ücretsiz hesapla imza 7 gün geçerli; sonra `tools/iphone.sh` yeniden.
+3. Mac'te `tools/sunucu.sh` (adresi yazar). Telefonda bağlantı ekranına bu adresi gir; "Yerel Ağ" iznini ver.
+
+iOS Simülatörü için: `Unity -batchmode -quit -projectPath unity -buildTarget iOS -executeMethod
+Knockheads.EditorTools.PrototypeBuilder.BuildIOS -iosSimulator`, ardından Builds/iOSSimulator içinde
+`xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`;
+simülatör Mac'teki sunucuya 127.0.0.1 ile bağlanır.
 
 Dokunmatik kontroller: ekranın sol kısmı yüzen hareket çubuğu (dokunduğun yer merkez), sağ kısmı sürükleyerek bakış
 yönü ve atış açısı, **ATEŞ** düğmesi (basılı tutarken sürüklersen nişan da döner), mühimmat seçicisini sağa sola
