@@ -385,8 +385,37 @@ namespace Knockheads.Net
             // merkez
             Disc(c, 2.5f, new Color(1f, 0.15f, 0.1f, 1f));
 
+            // atış açısıyla düşüş noktası: görüş düz kalır, mermi nereye inecekse orada işaret (yükseltme / tutma)
+            var pitchDeg = 0f;
+            if (own != null && own.TryGetComponent<OwnerPrediction>(out var pred))
+            {
+                pitchDeg = pred.Pitch;
+                if (cam != null && Scope.PredictImpact(own, pred, out var impact, out var impactCol))
+                {
+                    var sp = cam.WorldToScreenPoint(impact);
+                    if (sp.z > 0f)
+                    {
+                        var k = Screen.height / 720f;
+                        var ip = new Vector2(sp.x / k, (Screen.height - sp.y) / k);
+                        ip = c + Vector2.ClampMagnitude(ip - c, R - 14f); // dairenin dışına taşmasın
+                        var ih = impactCol != null ? impactCol.GetComponentInParent<Head>() : null;
+                        var hitsEnemy = ih != null && ih.Team.Value != own.Team.Value && ih.Alive.Value;
+                        var col = hitsEnemy ? new Color(1f, 0.2f, 0.15f, 1f) : new Color(1f, 0.6f, 0.1f, 1f);
+                        var go = _groupOffsetX; _groupOffsetX = 0f; // grup dışında çiziliyor
+                        Ring(ip, 10f, 2.5f, 1, 1, col, 0f);
+                        _groupOffsetX = go;
+                        Disc(ip, 2.5f, col);
+                        Fill(new Rect(c.x - 22f, ip.y - 1f, 44f, 2f), col); // dikey çizgide tutma işareti
+                        var d = Vector3.Distance(cam.transform.position, impact);
+                        GUI.color = col;
+                        GUI.Label(new Rect(ip.x + 16f, ip.y - 12f, 160f, 24f), $"{d:0} m", _small);
+                        GUI.color = Color.white;
+                    }
+                }
+            }
+
             var sel = OwnerPrediction.SelectedWeapon;
-            var info = $"{Scope.Zoom:0}×   {(distance >= 0f ? $"{distance:0} m" : "— m")}   {AmmoConfig.Types[sel].Name}";
+            var info = $"{Scope.Zoom:0}×   açı {pitchDeg:0}°   hedef {(distance >= 0f ? $"{distance:0} m" : "— m")}   {AmmoConfig.Types[sel].Name}";
             if (own != null)
             {
                 var m = own.Magazine.Value;

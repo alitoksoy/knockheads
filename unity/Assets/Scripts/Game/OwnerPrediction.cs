@@ -50,6 +50,9 @@ namespace Knockheads.Game
         /// <summary>Atış yükselme açısı (derece): takip kamerasında fare dikey, yukarıdan görünümde fare tekerleği.</summary>
         public float Pitch { get; private set; }
 
+        /// <summary>Kendi kafanın tahmin edilen hızı (dürbün düşüş tahmini için).</summary>
+        public Vector3 PredictedVelocity => _vel;
+
         public static float LastAckMs { get; private set; }
         public static float CorrectionPercent => _states > 0 ? 100f * _corrections / _states : 0f;
 

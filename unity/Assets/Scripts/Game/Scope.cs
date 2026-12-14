@@ -11,6 +11,9 @@ namespace Knockheads.Game
     {
         public const float MoveFactorScoped = 0.6f;
 
+        /// <summary>Dürbün görüşünün aşağı eğimi (derece): yakın zemin de görünsün.</summary>
+        public const float ViewDown = 2f;
+
         public static bool Active { get; private set; }
         static bool _touchOn;
 
@@ -36,6 +39,37 @@ namespace Knockheads.Game
                 Debug.Log($"[Client] dürbün {(want ? $"açık {TargetZoom:0}×" : "kapalı")}");
                 CameraFollow.RefreshCursor();
             }
+        }
+
+        /// <summary>
+        /// Seçili mühimmat ve atış açısıyla merminin ilk çarpacağı yer (zemin, engel ya da kafa). Sunucudaki atışla aynı
+        /// yön ve hız (oyuncunun hızı eklenir); yerçekimi, sürtünmesiz. Bulunamazsa false.
+        /// </summary>
+        public static bool PredictImpact(Head own, OwnerPrediction pred, out Vector3 point, out Collider hitCollider)
+        {
+            point = default;
+            hitCollider = null;
+            var dir = Head.ShotDirection(pred.AimDirection, pred.Pitch);
+            var p = own.transform.position + dir * 1.05f;
+            var v = dir * GameConfig.ProjectileSpeed * AmmoConfig.Types[OwnerPrediction.SelectedWeapon].SpeedMultiplier
+                    + pred.PredictedVelocity;
+            const float dt = 0.03f;
+            var g = Physics.gravity;
+            for (var t = 0f; t < 4f; t += dt)
+            {
+                var step = v * dt + 0.5f * dt * dt * g;
+                if (Physics.SphereCast(p, 0.45f, step.normalized, out var hit, step.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                    && hit.collider.GetComponentInParent<Head>() != own)
+                {
+                    point = p + step.normalized * hit.distance;
+                    hitCollider = hit.collider;
+                    return true;
+                }
+                p += step;
+                v += g * dt;
+                if (p.y < 0.5f && v.y < 0f) { point = new Vector3(p.x, 0.5f, p.z); return true; } // zemin
+            }
+            return false;
         }
 
         static Head OwnHead()

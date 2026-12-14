@@ -79,7 +79,8 @@ namespace Knockheads.Game
             if (Scope.Active && own.TryGetComponent<OwnerPrediction>(out var sp))
             {
                 transform.position = _focus + Vector3.up * EyeHeight;
-                transform.rotation = Quaternion.Euler(-sp.Pitch, sp.Yaw, 0f);
+                // görüş düz kalır: atış açısı görüşü kaldırmaz, merminin düşeceği yer nişangâhta işaretlenir
+                transform.rotation = Quaternion.Euler(Scope.ViewDown, sp.Yaw, 0f);
                 _velocity = Vector3.zero;
                 return;
             }

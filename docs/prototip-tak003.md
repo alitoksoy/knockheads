@@ -427,6 +427,12 @@ iOS Simülatöründe: bağlantı ekranında harita seçimi, Büyük Ova'ya bağl
 doğrulandı. Bulunan hata: arena çalışma anında kurulunca sahnede `BoxCollider` kalmadığı için iOS kod budaması
 sınıfı silmiş, istemcide engellerin çarpıştırıcısı yoktu; `Assets/link.xml` ile korunuyor.
 
+Telefon geri bildirimi: dürbünde açı verince görüş de kalkıyor, hedef görüşten çıktığı için açılı atış
+yapılamıyordu. Düzeltme: dürbünde görüş düz kalır (2° aşağı), dikey sürükleme yalnız atış açısını değiştirir;
+merminin ilk çarpacağı yer (aynı yön, hız ve yerçekimiyle istemcide hesaplanır, `Scope.PredictImpact`) nişangâhta
+turuncu halka ve mesafeyle işaretlenir, rakip kafaya denk gelirse kırmızı. Mac'te derlendi; simülatör ve telefonda
+henüz denenmedi.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

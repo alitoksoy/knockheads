@@ -275,14 +275,16 @@ namespace Knockheads.Game
             Fire(type);
         }
 
+        /// <summary>Atış yönü (istemcideki dürbün düşüş tahmini de bunu kullanır). Açı verilmemişse hafif yukarı.</summary>
+        public static Vector3 ShotDirection(Vector3 aim, float pitchDeg) => pitchDeg < 1f
+            ? (aim + Vector3.up * GameConfig.ProjectileLift).normalized
+            : (aim * Mathf.Cos(pitchDeg * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(pitchDeg * Mathf.Deg2Rad)).normalized;
+
         void Fire(int ammo)
         {
             if (ammo == AmmoConfig.Heavy) HeavyLeftNet.Value--;
 
-            // Açı verilmemişse hafif yukarı; verilmişse nişan yönü o açıyla yükseltilir
-            var dir = _pitch < 1f
-                ? (_aim + Vector3.up * GameConfig.ProjectileLift).normalized
-                : (_aim * Mathf.Cos(_pitch * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(_pitch * Mathf.Deg2Rad)).normalized;
+            var dir = ShotDirection(_aim, _pitch);
             var spawnPos = transform.position + dir * 1.05f; // kafa yarıçapı 0,5 + mermi yarıçapı 0,5
             var speed = GameConfig.ProjectileSpeed * AmmoConfig.Types[ammo].SpeedMultiplier;
             var velocity = dir * speed + _rb.linearVelocity; // FZK-FR-020: oyuncunun hızı eklenir

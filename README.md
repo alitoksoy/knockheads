@@ -26,7 +26,8 @@ tools/oyna.sh
 - İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile
   12 m/sn'ye kadar hızlanır; yön değişince seyir hızına iner, bırakınca yavaşlar (zemin katsayısı sınıra da uygulanır).
 - Dürbün (KNT-FR-040): sağ tık basılıyken kafanın gözünden yakınlaşır (Gelişmiş'te 4×, diğerlerinde 2×); mil
-  noktalı nişangâh, mesafe ve şarjör; rakip kafaya nişan alınca kırmızılaşır. Bakış hassasiyeti yakınlaşmayla azalır,
+  noktalı nişangâh, mesafe ve şarjör; rakip kafaya nişan alınca kırmızılaşır. Dürbünde görüş düz kalır, dikey
+  hareket atış açısını değiştirir; merminin düşeceği yer turuncu halkayla işaretlenir (rakibe denk gelince kırmızı). Bakış hassasiyeti yakınlaşmayla azalır,
   hareket %60'a düşer.
 - **V** iki kamera arasında geçer:
   - Yukarıdan: WASD dünya eksenleri, fare nişan noktası, fare tekerleği atış açısı.
