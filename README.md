@@ -53,7 +53,10 @@ Modu; projede bir kez Signing & Capabilities → Team seçimi (Personal Team). T
    kurulum; ilk sefer 10–15 dk). Yalnız Xcode tarafı: `tools/iphone.sh -skipUnity`.
 2. İlk kurulumda telefonda Ayarlar → Genel → VPN ve Aygıt Yönetimi → geliştirici hesabı → Güven.
    Ücretsiz hesapla imza 7 gün geçerli; sonra `tools/iphone.sh` yeniden.
-3. Mac'te `tools/sunucu.sh` (adresi yazar). Telefonda bağlantı ekranına bu adresi gir; "Yerel Ağ" iznini ver.
+3. Mac'te `tools/sunucu.sh` (adresi yazar). Telefon Mac'le **aynı Wi-Fi'de** olmalı (mobil veride bağlanamaz).
+   Bağlantı ekranındaki 127.0.0.1 telefonun kendisidir: kutuya dokunup Mac'in adresini yaz (uygulama hatırlar);
+   "Yerel Ağ" iznini ver. Bağlanamazsa telefondaki kayıtlar: `xcrun devicectl device process launch --console
+   --terminate-existing --device <cihaz> com.alitoksoy.knockheads` (açılışta telefonun adresleri yazar).
 
 iOS Simülatörü için: `Unity -batchmode -quit -projectPath unity -buildTarget iOS -executeMethod
 Knockheads.EditorTools.PrototypeBuilder.BuildIOS -iosSimulator`, ardından Builds/iOSSimulator içinde
