@@ -24,7 +24,8 @@ namespace Knockheads.Game
         public const float JoystickRadius = 70f;
         public static float YawPerPixel = 0.35f;   // derece / gösterge pikseli
         public static float PitchPerPixel = 0.2f;
-        const float SwipeStep = 36f;
+        const float SwipeFirst = 30f;  // ilk geçiş için kaydırma
+        const float SwipeNext = 90f;   // aynı hareketle bir sonrakine geçmek için ek kaydırma (telefonda kazara atlamasın)
 
         // çıktılar
         public static Vector2 Move { get; private set; }
@@ -124,7 +125,7 @@ namespace Knockheads.Game
                             break;
                         case Role.Selector:
                             var dx = p.x - f.Start.x;
-                            if (Mathf.Abs(dx) > SwipeStep)
+                            if (Mathf.Abs(dx) > (f.Swiped ? SwipeNext : SwipeFirst))
                             {
                                 _cycle += dx < 0 ? 1 : -1; // sola kaydır → sonraki gelir
                                 f.Start = p;

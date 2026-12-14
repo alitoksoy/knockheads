@@ -14,9 +14,9 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Açık işler (öneri sırası)
 
--1. **Mobil (sürüyor):** dokunmatik kontroller yazıldı (TouchControls, ClientHud), iOS derleme yöntemi
-   (PrototypeBuilder.BuildIOS, Info.plist yerel ağ izni) ve `tools/sunucu.sh` hazır. Kullanıcı Xcode ve Unity iOS
-   Build Support kuracak; sonra simülatörde (iOS Simulator aracıyla) ve telefonda denenecek. README "Telefonda oynamak".
+-1. **Mobil (sürüyor):** dokunmatik kontroller iOS Simülatöründe doğrulandı (ateş, kaydırma, bakış, kamera
+   düğmesi, hareket çubuğu). Telefon için Xcode projesi `unity/Builds/iOS`; kullanıcı Xcode'da Apple hesabıyla
+   imzalayıp iPhone'a yükleyecek, `tools/sunucu.sh` ile oynayacak. README "Telefonda oynamak".
 
 0. Şarjör prototipte (AmmoConfig, -ammo0/-ammo1), halka göstergeli. Temel 8 / 200 ms oyunla onaylandı;
    doldurma süresi ve ağır değerleri için AK-015 açık.

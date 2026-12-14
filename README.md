@@ -50,7 +50,9 @@ Installs → 6000.6.12f1 → Add modules → **iOS Build Support**. Telefon ve M
 
 1. Xcode projesini üret (Builds/iOS):
    `Unity -batchmode -quit -projectPath unity -buildTarget iOS -executeMethod Knockheads.EditorTools.PrototypeBuilder.BuildIOS`
-   (iOS Simülatörü için `-iosSimulator` ekle; Builds/iOSSimulator).
+   (iOS Simülatörü için `-iosSimulator` ekle; Builds/iOSSimulator, ardından
+   `xcodebuild -project Unity-iPhone.xcodeproj -scheme Unity-iPhone -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build`;
+   simülatör Mac'teki sunucuya 127.0.0.1 ile bağlanır).
 2. `unity/Builds/iOS/Unity-iPhone.xcodeproj` dosyasını Xcode'da aç, Signing & Capabilities'te kendi Apple
    hesabını (Personal Team) seç, telefonu kabloyla bağlayıp Run. Ücretsiz hesapla uygulama 7 gün çalışır; telefonda
    Ayarlar → Genel → VPN ve Aygıt Yönetimi'nden geliştiriciye güven.

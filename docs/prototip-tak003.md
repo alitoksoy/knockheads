@@ -379,8 +379,18 @@ Dokunuşların fare tıkı sayılması kapatıldı (ateş yalnız düğmeden). G
 içine çizilir. Telefonda takip kamerası ve 60 FPS; bağlantı ekranı büyütüldü, son sunucu adresi hatırlanır.
 iOS: `PrototypeBuilder.BuildIOS` (yalnız yatay, iOS 15+, yerel ağ izni açıklaması), `tools/sunucu.sh`.
 Doğrulama: masaüstünde `-touch` ile gösterge ekran görüntüsü; yerel ağ adresinden (Wi-Fi IP) bağlantı ve
-oyun koşusu (bağlantı 0,4 sn, tahmin hatası ort. 1,8 cm). Telefonda ve simülatörde henüz denenmedi
-(Xcode ve Unity iOS modülü kurulu değil).
+oyun koşusu (bağlantı 0,4 sn, tahmin hatası ort. 1,8 cm).
+
+iOS Simülatöründe deneme (14.12.2026, Xcode 26.5, iPhone 17 / iOS 26.5): uygulama yatay açıldı, bağlantı
+ekranından Mac'teki sunucuya bağlandı. Dokunuşlar simülatör aracıyla verildi:
+- ATEŞ düğmesi basılı 1,1 sn → Gelişmiş şarjörü 4'ten 1'e (450 ms aralıkla 3 atış).
+- Seçicide kaydırma → tür değişti; kısa kaydırma iki tür atladığı için ilk geçiş 30, sonrakiler +90 gösterge
+  pikseline çıkarıldı.
+- Sağ tarafta sürükleme → görüş döndü. Kamera düğmesi → yukarıdan görünüm.
+- Hareket çubuğu 7 sn ileri → sunucuda kafa z 9,8 → 29,5 m (öncesinde yerinde).
+Bulunan hata: halka göstergesi ekran yüksekliği 720 değilken dağılıyordu (`GUIUtility.RotateAroundPivot` ölçekli
+matriste merkezi ölçeksiz alıyor); döndürme matrisi elle kuruldu, 1600×900 masaüstünde ve simülatörde doğrulandı.
+Bilinen: oyuncu, bottan devraldığı kafanın vuruş sayısını, ağır hakkını ve şarjörünü de devralıyor.
 
 ## Değerlendirme
 

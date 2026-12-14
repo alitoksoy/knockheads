@@ -30,12 +30,14 @@ namespace Knockheads.Net
             var insetRight = (Screen.width - safe.xMax) / scale;
             var w = Screen.width / scale - _insetLeft - insetRight;
             TouchControls.GuiWidth = Screen.width / scale;
+            _groupOffsetX = _insetLeft;
             GUI.BeginGroup(new Rect(_insetLeft, 0f, w, 720f));
             DrawHud(w, scale);
             GUI.EndGroup();
         }
 
         float _insetLeft;
+        static float _groupOffsetX; // Ring: GUI grubunun kaydırması (döndürme merkezi için)
 
         /// <summary>Gösterge koordinatındaki dikdörtgeni ekran (grup dışı) gösterge koordinatına çevirir.</summary>
         Rect Outer(Rect r) => new(r.x + _insetLeft, r.y, r.width, r.height);
@@ -291,8 +293,10 @@ namespace Knockheads.Net
                 var segW = 2f * Mathf.PI * radius * stepSpan / 360f + 1f; // komşu parçalar hafif üst üste
                 for (var k = 0; k < steps; k++)
                 {
-                    GUI.matrix = old;
-                    GUIUtility.RotateAroundPivot(start + (k + 0.5f) * stepSpan, c);
+                    // GUIUtility.RotateAroundPivot ölçekli matriste merkezi ölçeksiz alır (ekran 720 değilse halka dağılır);
+                    // döndürme ölçekten önce, grup kaydırması eklenmiş merkez çevresinde yapılır.
+                    var p = new Vector3(c.x + _groupOffsetX, c.y, 0f);
+                    GUI.matrix = old * Matrix4x4.Translate(p) * Matrix4x4.Rotate(Quaternion.Euler(0f, 0f, start + (k + 0.5f) * stepSpan)) * Matrix4x4.Translate(-p);
                     Fill(new Rect(c.x - segW / 2f, c.y - radius, segW, thickness), color);
                 }
             }
