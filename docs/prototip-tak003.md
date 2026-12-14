@@ -392,6 +392,12 @@ Bulunan hata: halka göstergesi ekran yüksekliği 720 değilken dağılıyordu 
 matriste merkezi ölçeksiz alıyor); döndürme matrisi elle kuruldu, 1600×900 masaüstünde ve simülatörde doğrulandı.
 Bilinen: oyuncu, bottan devraldığı kafanın vuruş sayısını, ağır hakkını ve şarjörünü de devralıyor.
 
+Sakin botlar (14.12.2026): telefonda çok fazla mermiye maruz kalındığı için `BotBrain.Level` eklendi. Kolay:
+hedef değişince 0,5–1 sn tepki, 0,5–1 sn seriler ve aralarında 1,5–3 sn ara, menzil 14 m (zorda 18), nişan
+sapması 0,15–0,35 (zorda 0,05–0,2), ağır olasılığı %2. Takım başına 4 kafa, yalnız botlar, 50 sn: zor 684 atış,
+sahada ort. 31 / en çok 50 mermi; kolay 319 atış, ort. 17 / en çok 23 mermi. Oyun betikleri kolayı, ölçüm
+betikleri zoru kullanır. Mermi boyu (1 m çap) ve alan (60 m; konum kodlaması ±41 m) şimdilik değişmedi.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

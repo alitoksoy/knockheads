@@ -75,7 +75,8 @@ namespace Knockheads.Net
                 Application.targetFrameRate = physicsHz;
                 Head.InputBufferTarget = Mathf.Max(1, IntArg("-inputBuffer", 1));
                 GameConfig.PlayersPerTeam = Mathf.Clamp(IntArg("-teamSize", GameConfig.PlayersPerTeam), 1, 16);
-                Debug.Log($"[Server] takım başına {GameConfig.PlayersPerTeam} kafa");
+                BotBrain.Level = StringArg("-botLevel", "hard") == "easy" ? BotBrain.Difficulty.Easy : BotBrain.Difficulty.Hard;
+                Debug.Log($"[Server] takım başına {GameConfig.PlayersPerTeam} kafa, botlar {BotBrain.Level}");
                 for (var t = 0; t < AmmoConfig.Count; t++)
                 {
                     var arg = StringArg($"-ammo{t}", null);
@@ -227,7 +228,7 @@ namespace Knockheads.Net
             Debug.Log($"[Client] yerel mermi {Projectile.AliveCount}, kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}");
 
         void LogHead0() =>
-            Debug.Log($"[Server] kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}, paket {HeadSync.LastPacketBytes} B");
+            Debug.Log($"[Server] kafa0 {Head.BySlot(0)?.transform.position.ToString("F2")}, paket {HeadSync.LastPacketBytes} B, mermi {Projectile.AliveCount}");
 
         IEnumerator StopAfter(int seconds)
         {

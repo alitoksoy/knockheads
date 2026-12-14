@@ -25,6 +25,8 @@ tools/oyna.sh
   - Takip (kafanın arkasından/üstünden): fare yatayda döndürür, dikeyde atış açısı (0–45°), W ileri.
 - `-camera chase` ile takip kamerasıyla başlar.
 - `tools/oyna.sh` varsayılan olarak takım başına 4 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
+- `tools/oyna.sh` ve `tools/sunucu.sh` sakin botlarla açılır (`-botLevel easy`: tepki süresi, kısa seriler ve aralar,
+  14 m menzil); ölçüm koşularındaki gibi sürekli ateş eden botlar için `-botLevel hard`.
 - Mühimmat (YGD MHM-FR-050…070): Temel 8 atış / 200 ms / 2 sn doldurma, Orta 6 / 300 ms / 2,2 sn,
   Gelişmiş 4 / 450 ms / 2,6 sn, Ağır 1 / – / 2 sn (maçta 5 hak). Mermi davranışı da türe göre (hız çarpanı / hasar /
   kütle çarpanı / en çok sekme / renk): Temel ×1 / 20 / ×1 / 3 / beyaz, Orta ×1,15 / 26 / ×1,5 / 3 / yeşil,

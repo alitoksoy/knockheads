@@ -15,8 +15,10 @@ BIN="$ROOT/unity/Builds/Mac/Knockheads.app/Contents/MacOS/Knockheads"
 
 # Oynanabilirlik için varsayılan takım başına 4 kafa; ölçüm betikleri tam boyu (10) kullanır.
 TEAM=(-teamSize 4); for a in "$@"; do [ "$a" = "-teamSize" ] && TEAM=(); done
+# Oyun testi için sakin botlar (seri atış, ara, tepki süresi); ölçüm betikleri zor botları kullanır.
+BOTS=(-botLevel easy); for a in "$@"; do [ "$a" = "-botLevel" ] && BOTS=(); done
 
-"$BIN" -batchmode -nographics -server -duration 0 "${TEAM[@]}" "$@" -logFile /tmp/knockheads-server.log >/dev/null 2>&1 &
+"$BIN" -batchmode -nographics -server -duration 0 "${TEAM[@]}" "${BOTS[@]}" "$@" -logFile /tmp/knockheads-server.log >/dev/null 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 sleep 3

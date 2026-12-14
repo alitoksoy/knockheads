@@ -4,14 +4,26 @@ namespace Knockheads.Game
 {
     /// <summary>
     /// Prototip botu: en yakın rakibe yaklaşır, belli mesafede yan yan dolaşır ve öngörülü nişanla ateş eder.
-    /// Yalnız sunucuda çalışır. Zorluk seviyeleri (Kolay/Orta/Zor) sonraki adımda eklenecek.
+    /// Yalnız sunucuda çalışır.
+    /// <see cref="Level"/>: Zor (ölçüm koşuları; menzildeki hedefe şarjör bittikçe sürekli ateş) ya da Kolay
+    /// (oyun testi; hedef değişince tepki süresi, kısa seriler arasında ara, daha kısa menzil, daha kötü nişan).
+    /// Tam zorluk sistemi (Kolay/Orta/Zor) ileride.
     /// </summary>
     [RequireComponent(typeof(Head))]
     public sealed class BotBrain : MonoBehaviour
     {
+        public enum Difficulty { Easy, Hard }
+
+        /// <summary>Sunucuda -botLevel easy|hard; varsayılan Zor (ölçüm betikleriyle uyumlu).</summary>
+        public static Difficulty Level = Difficulty.Hard;
+
         const float PreferredRange = 9f;
-        const float FireRange = 18f;
         const float RetargetEvery = 0.5f;
+        float FireRange => Level == Difficulty.Easy ? 14f : 18f;
+
+        // Kolay: tepki ve seri/ara düzeni
+        float _fireAllowedAt;   // hedef değişince tepki süresi
+        float _burstEnd, _pauseEnd;
 
         Head _self;
         Head _target;
@@ -25,7 +37,7 @@ namespace Knockheads.Game
         {
             _self = GetComponent<Head>();
             _strafeSign = Random.value < 0.5f ? -1f : 1f;
-            _accuracyNoise = Random.Range(0.05f, 0.2f);
+            _accuracyNoise = Level == Difficulty.Easy ? Random.Range(0.15f, 0.35f) : Random.Range(0.05f, 0.2f);
         }
 
         void Update()
@@ -35,7 +47,9 @@ namespace Knockheads.Game
 
             if (Time.time >= _nextRetarget || _target == null || !_target.Alive.Value)
             {
+                var previous = _target;
                 _target = Match.NearestEnemy(_self);
+                if (_target != previous) _fireAllowedAt = Time.time + Random.Range(0.5f, 1f); // Kolay: tepki süresi
                 _nextRetarget = Time.time + RetargetEvery;
                 if (Random.value < 0.1f) _strafeSign = -_strafeSign;
             }
@@ -57,9 +71,21 @@ namespace Knockheads.Game
             var aim = (lead.normalized + Random.insideUnitSphere * _accuracyNoise);
             aim.y = 0f;
 
-            var fire = dist < FireRange;
-            var heavy = fire && _self.HeavyLeft > 0 && Random.value < 0.05f;
+            var fire = dist < FireRange && (Level == Difficulty.Hard || EasyTrigger());
+            var heavy = fire && _self.HeavyLeft > 0 && Random.value < (Level == Difficulty.Easy ? 0.02f : 0.05f);
             _self.SetInput(move, aim, fire, heavy ? AmmoConfig.Heavy : AmmoConfig.Basic);
+        }
+
+        /// <summary>Kolay: tepki süresi dolduysa 0,5–1 sn'lik seriler, aralarında 1,5–3 sn ara.</summary>
+        bool EasyTrigger()
+        {
+            var now = Time.time;
+            if (now < _fireAllowedAt) return false;
+            if (now < _burstEnd) return true;
+            if (now < _pauseEnd) return false;
+            _burstEnd = now + Random.Range(0.5f, 1f);
+            _pauseEnd = _burstEnd + Random.Range(1.5f, 3f);
+            return true;
         }
     }
 }
