@@ -32,7 +32,8 @@ tools/oyna.sh
 - Zıplama (KRK-FR-090, KNT-FR-050): dokunmatikte "ZIPLA" düğmesi, klavyede boşluk; yalnız bir şeyin üstündeyken,
   kısa basış ≈1,5 m, basılı tutunca 0,3 sn boyunca yükselir (en çok ≈2,9 m). Engellerin üstüne çıkılabilir, mermiden
   kaçılabilir; dış duvarların üstündeki görünmez sınır (yalnız kafalar) duvarın aşılmasını önler.
-- Ses efektleri (GNL-FR-050): atış (sapan), vurulma (bonk), zıplama (boing), can kaybı (tavuk gıdaklaması), yumurta;
+- Ses efektleri (GNL-FR-050): atış (silah "bang", ilk deneme), vurulma (bonk), zıplama (kaydırmalı düdük), vuruluş
+  (kısa gıdak), elenme (tavuk çığlığı), yumurta;
   menüde "Ses" düğmesi, masaüstünde M. Dinlemek için WAV: `-executeMethod Knockheads.EditorTools.SoundExport.Export [-out klasör]`.
 - Uygulama simgesi (GNL-FR-060): `Assets/Art/AppIcon.png`, `IconMaker` ile oyunun karakterlerinden üretilir.
 - İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile

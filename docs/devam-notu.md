@@ -4,7 +4,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YGD v0.13 (sesler ayrıştı, can kaybında tavuk gıdaklaması, basılı tutunca yükselen zıplama; AK-022…023 güncel), YGD v0.12 (ses GNL-FR-050, simge GNL-FR-060, zıplama KRK-FR-090 ve KNT-FR-050; AK-022…023 açık), YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YGD v0.14 (ses geri bildirimi: elenmede tavuk çığlığı, esprili zıplama, atışta silah sesi denemesi; AK-023 güncel), YGD v0.13 (sesler ayrıştı, can kaybında tavuk gıdaklaması, basılı tutunca yükselen zıplama; AK-022…023 güncel), YGD v0.12 (ses GNL-FR-050, simge GNL-FR-060, zıplama KRK-FR-090 ve KNT-FR-050; AK-022…023 açık), YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında, github.com/alitoksoy/knockheads (private) ile eşit; push yalnız kullanıcı isteyince.
   TAK-003 prototipi, TAK-012, tahmin + uzlaştırma, grafik istemci (`tools/oyna.sh`), şarjör ve 4 mühimmat,
   kaydırmalı seçici, dokunmatik kontroller (iPhone'da çalışıyor), 3 harita, hızlanma, dürbün.
@@ -14,6 +14,10 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Açık işler (öneri sırası)
 
+-6. **Ses geri bildirimi (YGD v0.14):** kullanıcı kodla üretilen sesleri beğenmedi. Elenmede feryat eden tavuk çığlığı
+   (DeathScream), vuruluşta kısa gıdak, zıplamada kaydırmalı düdük, atışta silah "bang" (karar sonra, AK-023) kodla
+   yeniden yapıldı. Daha iyisi için öneri: ücretsiz CC0 kayıtlar ya da ekibin kendi kaydı; kullanıcının seçimi bekleniyor.
+   WAV'lar: `unity/Builds/Sounds` (SoundExport).
 -5. **Ses ayrımı ve yüksek zıplama (YGD v0.13, prototipte):** atış sapan sesi, can kaybında tavuk gıdaklaması, yumurta
    atışı "plop"; zıplama kısa ≈1,5 m, basılı en çok 0,3 sn / ≈2,9 m; dış duvar üstünde görünmez sınır (katman 11,
    mermiler katman 9 ve 8 geçer). Telefonda denenmesi bekleniyor. YTD'ye işlenmedi (JumpState, basılı tutma).

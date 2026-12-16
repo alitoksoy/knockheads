@@ -10,7 +10,7 @@ namespace Knockheads.Game
     /// </summary>
     public static class SoundFx
     {
-        public enum Kind { Shot, HeavyShot, EggShot, HitHead, HitWall, HitProjectile, EggCrack, Jump, Squawk, Count }
+        public enum Kind { Shot, HeavyShot, EggShot, HitHead, HitWall, HitProjectile, EggCrack, Jump, Squawk, DeathScream, Count }
 
         const int Rate = 22050;
         const int Voices = 20;
@@ -88,6 +88,54 @@ namespace Knockheads.Game
             return clip;
         }
 
+        /// <summary>
+        /// Tavuk sesi: hece listesi (başlangıç, süre, başlangıç Hz, bitiş Hz). Testere dişi + hırıltı, iki kademe süzgeç
+        /// (gaga tınısı), titreme. Başlangıç Hz'i -1 olan hece çığlıktır: hızla yükselir, titreyerek kırılır, sonda iner ve söner.
+        /// </summary>
+        static System.Func<float, float> Chicken((float at, float dur, float from, float to)[] syll, System.Random rng)
+        {
+            var saw = 0f;
+            var lp1 = 0f;
+            var lp2 = 0f;
+            float Noise() => (float)(rng.NextDouble() * 2 - 1);
+            return t =>
+            {
+                foreach (var (at, dur, from, to) in syll)
+                {
+                    var local = t - at;
+                    if (local < 0f || local >= dur) continue;
+                    float hz, env, rasp;
+                    if (from < 0f)
+                    {
+                        var x = local / dur;
+                        // yükseliş → titreyen tepe → düşüş
+                        hz = x < 0.15f ? Mathf.Lerp(800f, 1450f, x / 0.15f)
+                            : x < 0.62f ? 1450f - 150f * (x - 0.15f) / 0.47f
+                            : Mathf.Lerp(1300f, 480f, (x - 0.62f) / 0.38f);
+                        hz *= 1f + 0.1f * Mathf.Sin(local * 2f * Mathf.PI * 7f); // feryat titremesi
+                        if (Mathf.Repeat(local, 0.13f) < 0.025f) hz *= 1.35f; // ses kırılması
+                        env = Mathf.Min(1f, local * 40f) * (x < 0.6f ? 1f : Mathf.Lerp(1f, 0.15f, (x - 0.6f) / 0.4f));
+                        env *= Mathf.Min(1f, (dur - local) * 30f);
+                        rasp = 0.55f;
+                    }
+                    else
+                    {
+                        hz = from * Mathf.Pow(to / from, local / dur) * (1f + 0.05f * Mathf.Sin(local * 2f * Mathf.PI * 28f));
+                        env = Mathf.Min(1f, local * 250f) * Mathf.Min(1f, (dur - local) * 60f);
+                        if (dur > 0.1f) env *= 1f - 0.4f * local / dur;
+                        rasp = 0.35f;
+                    }
+                    saw += hz / Rate;
+                    saw -= Mathf.Floor(saw);
+                    var raw = saw * 2f - 1f + Noise() * rasp;
+                    lp1 += (raw - lp1) * 0.5f;
+                    lp2 += (lp1 - lp2) * 0.6f;
+                    return (float)System.Math.Tanh((lp1 * 0.6f + lp2 * 0.8f) * 3f) * env;
+                }
+                return 0f;
+            };
+        }
+
         public const int SampleRate = Rate;
 
         /// <summary>Sesin örnekleri (mono, SampleRate Hz). Editörde dinlemek için WAV olarak da dışa aktarılır.</summary>
@@ -111,19 +159,19 @@ namespace Knockheads.Game
 
             switch (kind)
             {
-                case Kind.Shot: // sapan "fiyuv": lastik tıngırtısı + hızla uzaklaşan hava sesi (çarpma seslerinden ayrı, tiz)
-                    len = 0.22f;
-                    var bp = 0f;
+                case Kind.Shot: // silah "bang" (ilk deneme; kalıcı atış sesi AK-023): çatlama + gövde + kısa yankı
+                    len = 0.5f;
+                    var tail = 0f;
                     f = t =>
                     {
-                        var twang = Sine(ref phase, Sweep(t, 900f, 520f, 0.05f)) * Mathf.Exp(-t * 45f);
-                        // iki kutuplu süzgeç: kesim frekansı 3,2 kHz'den 700 Hz'e iner ("fiyuv")
-                        var cut = Sweep(t, 3200f, 700f, 0.2f);
-                        var a = Mathf.Clamp01(2f * Mathf.PI * cut / Rate);
-                        lp += (Noise() - lp) * a;
-                        bp += (lp - bp) * a;
-                        var whoosh = (lp - bp) * 2.2f * Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 13f);
-                        return twang * 0.55f + whoosh;
+                        var n0 = Noise();
+                        var crack = t < 0.004f ? n0 : 0f;
+                        lp += (n0 - lp) * 0.6f;
+                        var body = lp * Mathf.Exp(-t * 28f);
+                        var thump = Sine(ref phase, Sweep(t, 120f, 45f, 0.12f)) * Mathf.Exp(-t * 16f);
+                        tail += (n0 - tail) * 0.08f;
+                        var echo = tail * 1.6f * Mathf.Exp(-t * 7f) * Mathf.Min(1f, t * 30f);
+                        return (float)System.Math.Tanh((crack * 1.2f + body * 1.4f + thump * 1.1f + echo * 0.5f) * 1.5f);
                     };
                     break;
                 case Kind.HeavyShot: // derin "gümp" + kısa hava sesi
@@ -180,36 +228,29 @@ namespace Knockheads.Game
                         return Mathf.Clamp(c * 0.8f + splat, -1f, 1f);
                     };
                     break;
-                case Kind.Jump: // "boing"
-                    len = 0.36f;
+                case Kind.Jump: // çizgi film kaydırmalı düdüğü "fiuuuu-ıp": yukarı kayan ıslık
+                    len = 0.42f;
                     f = t =>
                     {
-                        var hz = Mathf.Lerp(170f, 560f, t / 0.36f) * (1f + 0.07f * Mathf.Sin(t * 2f * Mathf.PI * 17f));
-                        var attack = Mathf.Min(1f, t * 200f);
-                        return Sine(ref phase, hz) * attack * Mathf.Exp(-t * 6f) * 0.55f;
+                        var hz = Sweep(t, 420f, 1750f, 0.34f) * (1f + 0.025f * Mathf.Sin(t * 2f * Mathf.PI * 11f));
+                        var s1 = Sine(ref phase, hz);
+                        var s2 = Sine(ref phase2, hz * 2f);
+                        lp += (Noise() - lp) * 0.3f; // nefes
+                        var env = Mathf.Min(1f, t * 60f) * Mathf.Min(1f, (0.42f - t) * 25f);
+                        return (s1 * 0.8f + s2 * 0.12f + lp * 0.08f) * env;
                     };
                     break;
-                default: // Squawk: can kaybında tavuk gıdaklaması "gıt-gıt-gıdaaak"
-                    len = 0.55f;
-                    var syll = new[] { (0f, 0.06f, 640f, 600f), (0.09f, 0.06f, 700f, 650f), (0.19f, 0.34f, 980f, 620f) };
-                    var saw = 0f;
-                    f = t =>
+                case Kind.Squawk: // vuruluşta kısa tavuk sesi "bı-GAK"
+                    len = 0.3f;
+                    f = Chicken(new[] { (0f, 0.06f, 640f, 600f), (0.08f, 0.2f, 1000f, 700f) }, rng);
+                    break;
+                default: // DeathScream: elenirken feryat eden tavuk: telaşlı "bık-bık-bık" + uzun, titreyen, sonda sönen çığlık
+                    len = 1.25f;
+                    f = Chicken(new[]
                     {
-                        foreach (var (at, dur, from, to) in syll)
-                        {
-                            var local = t - at;
-                            if (local < 0f || local >= dur) continue;
-                            var hz = Sweep(local, from, to, dur) * (1f + 0.05f * Mathf.Sin(local * 2f * Mathf.PI * 28f));
-                            saw += hz / Rate;
-                            saw -= Mathf.Floor(saw);
-                            var raw = saw * 2f - 1f + Noise() * 0.35f; // testere dişi + hırıltı
-                            lp += (raw - lp) * 0.45f;
-                            var env = Mathf.Min(1f, local * 250f) * Mathf.Min(1f, (dur - local) * 60f);
-                            if (dur > 0.1f) env *= 1f - 0.4f * local / dur;
-                            return (float)System.Math.Tanh(lp * 2.5f) * env;
-                        }
-                        return 0f;
-                    };
+                        (0f, 0.07f, 700f, 660f), (0.1f, 0.07f, 780f, 740f), (0.2f, 0.07f, 880f, 820f),
+                        (0.31f, 0.92f, -1f, -1f), // -1: çığlık eğrisi
+                    }, rng);
                     break;
             }
 

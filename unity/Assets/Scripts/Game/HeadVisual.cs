@@ -34,12 +34,13 @@ namespace Knockheads.Game
             _head.Hp.OnValueChanged += OnHpChanged;
         }
 
-        /// <summary>Kendi kafan hasar alınca boğuk darbe sesi (GNL-FR-050).</summary>
+        /// <summary>Can kaybında tavuk sesi (GNL-FR-050): vuruluşta kısa gıdak, elenince feryat.</summary>
         void OnHpChanged(int previous, int current)
         {
-            // can kaybı: tavuk gıdaklaması (kendi kafanda daha yüksek; elenince daha kalın ve uzun)
-            if (current < previous)
-                SoundFx.Play(SoundFx.Kind.Squawk, transform.position, _head.IsOwner ? 0.8f : 0.5f, current == 0 ? 0.8f : 1f);
+            if (current >= previous) return;
+            var own = _head.IsOwner;
+            if (current == 0) SoundFx.Play(SoundFx.Kind.DeathScream, transform.position, own ? 1f : 0.7f);
+            else SoundFx.Play(SoundFx.Kind.Squawk, transform.position, own ? 0.75f : 0.45f);
         }
 
         void OnDestroy()
@@ -98,7 +99,7 @@ namespace Knockheads.Game
                 var vy = (pos.y - _lastPos.y) / Time.deltaTime;
                 if (vy > 4f && vy < 15f)
                 {
-                    SoundFx.Play(SoundFx.Kind.Jump, pos, 0.6f);
+                    SoundFx.Play(SoundFx.Kind.Jump, pos, 0.4f);
                     GetComponentInChildren<FaceAnimator>()?.Flap();
                     _jumpSoundUntil = Time.time + 0.6f;
                 }

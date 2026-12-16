@@ -112,7 +112,7 @@ namespace Knockheads.Game
             {
                 _jumpLatch = 0;
                 LocalJumps++;
-                SoundFx.Play(SoundFx.Kind.Jump, _pos, 0.8f);
+                SoundFx.Play(SoundFx.Kind.Jump, _pos, 0.55f);
                 GetComponentInChildren<FaceAnimator>()?.Flap();
             }
             else if (_jumpLatch > 0) _jumpLatch--;
