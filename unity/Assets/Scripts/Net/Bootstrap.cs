@@ -345,7 +345,7 @@ namespace Knockheads.Net
             {
                 Debug.Log(_metrics.Summary());
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
-                Debug.Log(Head.InputSummary() + $" jumps={Head.Jumps}");
+                Debug.Log(Head.InputSummary() + $" jumps={Head.Jumps} jump_rise_max={Head.MaxJumpRise:0.00} max_abs_xz={Head.MaxAbsXZ:0.0}");
                 Debug.Log(HeadSync.BandwidthSummary());
                 Debug.Log($"[Ammo] atış={Head.ShotsFired} şarjörle_engellenen_istek={Head.ShotsBlocked}");
             }

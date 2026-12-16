@@ -23,6 +23,18 @@ namespace Knockheads.Game
         {
             public const int ClientProjectile = 8;
             public const int Ground = 10;
+            public const int ServerProjectile = 9;
+            public const int HeadBarrier = 11; // dış duvarların üstündeki görünmez sınır: yalnız kafaları durdurur
+
+            /// <summary>Işın ve küre sorgularında görünmez sınırı saymamak için.</summary>
+            public const int NoBarrier = ~(1 << HeadBarrier);
+
+            /// <summary>Sunucu ve istemcide alan kurulurken çağrılır: mermiler görünmez sınıra çarpmaz.</summary>
+            public static void ConfigureBarrier()
+            {
+                Physics.IgnoreLayerCollision(ServerProjectile, HeadBarrier, true);
+                Physics.IgnoreLayerCollision(ClientProjectile, HeadBarrier, true);
+            }
 
             /// <summary>İstemcide bir kez çağrılır: yerel mermi yalnız zemin katmanıyla çarpışır.</summary>
             public static void ConfigureClient()
@@ -96,6 +108,7 @@ namespace Knockheads.Game
         public void Launch(ushort id, Head shooter, Vector3 velocity, byte ammo)
         {
             Init(id, shooter, ammo, true);
+            gameObject.layer = Layers.ServerProjectile;
             _rb.linearVelocity = velocity;
         }
 

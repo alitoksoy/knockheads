@@ -10,7 +10,7 @@ namespace Knockheads.Game
     /// </summary>
     public static class SoundFx
     {
-        public enum Kind { Shot, HeavyShot, EggShot, HitHead, HitWall, HitProjectile, EggCrack, Jump, Hurt, Count }
+        public enum Kind { Shot, HeavyShot, EggShot, HitHead, HitWall, HitProjectile, EggCrack, Jump, Squawk, Count }
 
         const int Rate = 22050;
         const int Voices = 20;
@@ -82,6 +82,17 @@ namespace Knockheads.Game
 
         static AudioClip Make(Kind kind)
         {
+            var data = Samples(kind);
+            var clip = AudioClip.Create(kind.ToString(), data.Length, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        public const int SampleRate = Rate;
+
+        /// <summary>Sesin örnekleri (mono, SampleRate Hz). Editörde dinlemek için WAV olarak da dışa aktarılır.</summary>
+        public static float[] Samples(Kind kind)
+        {
             var rng = new System.Random(17 + (int)kind);
             float Noise() => (float)(rng.NextDouble() * 2 - 1);
             float len;
@@ -100,16 +111,22 @@ namespace Knockheads.Game
 
             switch (kind)
             {
-                case Kind.Shot: // tok bir "pof": düşen ton + kısa hava sesi
-                    len = 0.18f;
+                case Kind.Shot: // sapan "fiyuv": lastik tıngırtısı + hızla uzaklaşan hava sesi (çarpma seslerinden ayrı, tiz)
+                    len = 0.22f;
+                    var bp = 0f;
                     f = t =>
                     {
-                        var tone = Sine(ref phase, Sweep(t, 320f, 85f, 0.12f)) * Mathf.Exp(-t * 22f);
-                        lp += (Noise() - lp) * 0.35f;
-                        return tone * 0.9f + lp * Mathf.Exp(-t * 70f) * 0.8f;
+                        var twang = Sine(ref phase, Sweep(t, 900f, 520f, 0.05f)) * Mathf.Exp(-t * 45f);
+                        // iki kutuplu süzgeç: kesim frekansı 3,2 kHz'den 700 Hz'e iner ("fiyuv")
+                        var cut = Sweep(t, 3200f, 700f, 0.2f);
+                        var a = Mathf.Clamp01(2f * Mathf.PI * cut / Rate);
+                        lp += (Noise() - lp) * a;
+                        bp += (lp - bp) * a;
+                        var whoosh = (lp - bp) * 2.2f * Mathf.Min(1f, t * 60f) * Mathf.Exp(-t * 13f);
+                        return twang * 0.55f + whoosh;
                     };
                     break;
-                case Kind.HeavyShot: // derin "gümp"
+                case Kind.HeavyShot: // derin "gümp" + kısa hava sesi
                     len = 0.32f;
                     f = t =>
                     {
@@ -118,16 +135,12 @@ namespace Knockheads.Game
                         return Mathf.Clamp(tone * 1.4f, -1f, 1f) * 0.9f + lp * Mathf.Exp(-t * 35f);
                     };
                     break;
-                case Kind.EggShot: // gıdaklama: iki kısa "bık"
-                    len = 0.2f;
+                case Kind.EggShot: // yumurta fırlatma: yukarı kayan "plop" (gıdaklama can kaybına ayrıldı)
+                    len = 0.12f;
                     f = t =>
                     {
-                        var local = t < 0.08f ? t : t - 0.09f;
-                        if (local < 0f) return 0f;
-                        var hz = t < 0.08f ? Sweep(local, 760f, 520f, 0.07f) : Sweep(local, 900f, 600f, 0.08f);
-                        var s = Sine(ref phase, hz);
-                        var square = Mathf.Clamp(s * 3f, -1f, 1f); // gaga sesi gibi sert
-                        return square * Mathf.Exp(-local * 30f) * 0.6f;
+                        var s1 = Sine(ref phase, Sweep(t, 280f, 950f, 0.06f));
+                        return s1 * Mathf.Min(1f, t * 400f) * Mathf.Exp(-t * 32f) * 0.8f;
                     };
                     break;
                 case Kind.HitHead: // çizgi film "bonk"
@@ -176,12 +189,26 @@ namespace Knockheads.Game
                         return Sine(ref phase, hz) * attack * Mathf.Exp(-t * 6f) * 0.55f;
                     };
                     break;
-                default: // Hurt: boğuk darbe
-                    len = 0.25f;
+                default: // Squawk: can kaybında tavuk gıdaklaması "gıt-gıt-gıdaaak"
+                    len = 0.55f;
+                    var syll = new[] { (0f, 0.06f, 640f, 600f), (0.09f, 0.06f, 700f, 650f), (0.19f, 0.34f, 980f, 620f) };
+                    var saw = 0f;
                     f = t =>
                     {
-                        var s = Sine(ref phase, Sweep(t, 130f, 55f, 0.2f));
-                        return (float)System.Math.Tanh(s * 3f) * Mathf.Exp(-t * 12f) * 0.8f;
+                        foreach (var (at, dur, from, to) in syll)
+                        {
+                            var local = t - at;
+                            if (local < 0f || local >= dur) continue;
+                            var hz = Sweep(local, from, to, dur) * (1f + 0.05f * Mathf.Sin(local * 2f * Mathf.PI * 28f));
+                            saw += hz / Rate;
+                            saw -= Mathf.Floor(saw);
+                            var raw = saw * 2f - 1f + Noise() * 0.35f; // testere dişi + hırıltı
+                            lp += (raw - lp) * 0.45f;
+                            var env = Mathf.Min(1f, local * 250f) * Mathf.Min(1f, (dur - local) * 60f);
+                            if (dur > 0.1f) env *= 1f - 0.4f * local / dur;
+                            return (float)System.Math.Tanh(lp * 2.5f) * env;
+                        }
+                        return 0f;
                     };
                     break;
             }
@@ -198,9 +225,7 @@ namespace Knockheads.Game
             }
             var gain = 0.85f / peak;
             for (var i = 0; i < n; i++) data[i] *= gain;
-            var clip = AudioClip.Create(kind.ToString(), n, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
         }
     }
 }

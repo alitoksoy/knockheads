@@ -30,9 +30,9 @@ namespace Knockheads.Game
         Vector3 _pos, _vel, _visualOffset;
         readonly InputFrame[] _inputs = new InputFrame[History];
         readonly Vector3[] _predicted = new Vector3[History];
-        readonly int[] _cooldownAt = new int[History]; // zıplama bekleme sayacı, adımdan sonra (yeniden oynatma için)
-        int _jumpCooldown;
-        int _jumpLatch; // kısa dokunuş/tuş: zıplama birkaç adım istenir, sunucu yerde gördüğü ilk adımda uygular
+        readonly Movement.JumpState[] _jumpAt = new Movement.JumpState[History]; // adımdan sonraki zıplama durumu (yeniden oynatma için)
+        Movement.JumpState _jump;
+        int _jumpLatch; // kısa dokunuş/tuş: zıplama, yerel zıplama olana dek birkaç adım istenir; sonrası basılı tutmadır
         readonly float[] _sentAt = new float[History];
         readonly Collider[] _overlaps = new Collider[16];
 
@@ -95,7 +95,11 @@ namespace Knockheads.Game
             if (!_head.IsSpawned || !_head.Alive.Value) { _active = false; return; }
             if (!_active) return; // ilk sunucu durumunu bekle
 
-            if (!Human && Random.value < 0.01f) _jumpLatch = JumpLatchSteps; // otopilot ara sıra zıplar
+            if (!Human && Random.value < 0.01f)
+            {
+                _jumpLatch = JumpLatchSteps; // otopilot ara sıra zıplar, bazen basılı tutar
+                _autoHold = Random.Range(0, 13);
+            }
             var input = Human ? ReadHuman() : AutoPilot();
             _seq++;
             var i = (int)(_seq % History);
@@ -104,7 +108,7 @@ namespace Knockheads.Game
             _head.SubmitInputsRpc(_seq, input, _inputs[(int)((_seq - 1) % History)], _inputs[(int)((_seq - 2) % History)]);
             _inputsSent++;
 
-            if (Step(ref _pos, ref _vel, ref _jumpCooldown, input))
+            if (Step(ref _pos, ref _vel, ref _jump, input))
             {
                 _jumpLatch = 0;
                 LocalJumps++;
@@ -112,14 +116,16 @@ namespace Knockheads.Game
                 GetComponentInChildren<FaceAnimator>()?.Flap();
             }
             else if (_jumpLatch > 0) _jumpLatch--;
+            if (_autoHold > 0) _autoHold--;
             _predicted[i] = _pos;
-            _cooldownAt[i] = _jumpCooldown;
+            _jumpAt[i] = _jump;
         }
 
         const int JumpLatchSteps = 6;
+        int _autoHold;
 
         /// <summary>Zıplama isteği: boşluk tuşu ya da dokunmatik zıplama düğmesi (KNT-FR-050).</summary>
-        bool JumpWanted => _jumpLatch > 0 || Input.GetKey(KeyCode.Space) || TouchControls.JumpHeld;
+        bool JumpWanted => _jumpLatch > 0 || _autoHold > 0 || Input.GetKey(KeyCode.Space) || TouchControls.JumpHeld;
 
         void Update()
         {
@@ -167,7 +173,7 @@ namespace Knockheads.Game
                 _vel = velocity;
                 _visualOffset = Vector3.zero;
                 _resyncSeq = _seq;
-                _jumpCooldown = 0;
+                _jump = default;
                 _active = true;
                 return;
             }
@@ -203,15 +209,15 @@ namespace Knockheads.Game
             var before = _pos;
             var p = position;
             var v = velocity;
-            var cd = _cooldownAt[i];
+            var js = _jumpAt[i];
             for (var s = seq + 1; s <= _seq; s++)
             {
                 var k = (int)(s % History);
-                Step(ref p, ref v, ref cd, _inputs[k]);
+                Step(ref p, ref v, ref js, _inputs[k]);
                 _predicted[k] = p;
-                _cooldownAt[k] = cd;
+                _jumpAt[k] = js;
             }
-            _jumpCooldown = cd;
+            _jump = js;
             if (error <= CorrectThreshold) _heightCorrections++;
             else _corrections++;
             var jump = Vector2.Distance(new Vector2(before.x, before.z), new Vector2(p.x, p.z));
@@ -226,17 +232,10 @@ namespace Knockheads.Game
 
         /// <summary>Sunucudaki adımın karşılığı: zıplama, ivme, yerçekimi, sönüm, konum, sabit engellerle ve zeminle
         /// çarpışma. Zıpladıysa true.</summary>
-        bool Step(ref Vector3 p, ref Vector3 v, ref int jumpCooldown, InputFrame input)
+        bool Step(ref Vector3 p, ref Vector3 v, ref Movement.JumpState jump, InputFrame input)
         {
             var dt = Time.fixedDeltaTime;
-            var jumped = false;
-            if (jumpCooldown > 0) jumpCooldown--;
-            else if (input.Jump && v.y < 1f && Movement.Grounded(p, _collider))
-            {
-                v.y = Movement.JumpSpeed;
-                jumpCooldown = Movement.JumpCooldownSteps;
-                jumped = true;
-            }
+            var jumped = Movement.JumpStep(ref jump, ref v, input.Jump, p, _collider);
             v += Movement.VelocityChange(v, input.Move, Movement.GroundFactor(p), dt);
             v.y += Physics.gravity.y * dt;
             v *= Mathf.Max(0f, 1f - _damping * dt);

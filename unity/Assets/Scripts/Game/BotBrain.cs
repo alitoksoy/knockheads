@@ -85,7 +85,7 @@ namespace Knockheads.Game
             var stuck = v.x * v.x + v.z * v.z < 1f;
             if (now >= _nextJump || stuck && Random.value < 0.02f)
             {
-                _jumpUntil = now + 0.1f;
+                _jumpUntil = now + Random.Range(0.05f, 0.4f); // bazen basılı tutup daha yükseğe
                 _nextJump = now + (Level == Difficulty.Easy ? Random.Range(4f, 9f) : Random.Range(2f, 5f));
             }
             return now < _jumpUntil;

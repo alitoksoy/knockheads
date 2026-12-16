@@ -18,7 +18,10 @@ namespace Knockheads.Game
         public const float BoostAcceleration = 3f; // m/sn²; 7 → 12 m/sn ≈ 1,7 sn
         public const float HeadDamping = 0.5f;     // kafanın fizik sönümü (prefab), hızlanma hesabında telafi edilir
         // KRK-FR-090 (ilk değerler, AK-022)
-        public const float JumpHeight = 1.4f;      // m, kafa merkezinin yükselişi
+        // Kısa dokunuş ≈ 1,5 m; basılı tutulursa 0,3 sn boyunca yükselmeye devam eder, en çok ≈ 2,9 m (sönümle ölçülen)
+        public const float JumpHeight = 1.9f;      // m, kalkış hızının hesaplandığı yükseklik (sönümsüz)
+        public const float JumpHoldTime = 0.3f;    // sn, basılı tutmanın etkili olduğu en uzun süre (sınır)
+        public const float JumpHoldLift = 11f;     // m/sn², basılı tutarken yukarı ek ivme
         public const float JumpCooldown = 0.3f;    // sn, iki zıplama arası
 
         // Atış ve fizik (YGD FZK-FR-010…040)

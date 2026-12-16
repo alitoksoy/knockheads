@@ -95,6 +95,43 @@ namespace Knockheads.Game
         /// <summary>İki zıplama arası en az fizik adımı.</summary>
         public static int JumpCooldownSteps => Mathf.Max(1, Mathf.RoundToInt(GameConfig.JumpCooldown / Time.fixedDeltaTime));
 
+        /// <summary>Basılı tutmanın etkili olduğu en çok fizik adımı.</summary>
+        public static int JumpHoldSteps => Mathf.Max(1, Mathf.RoundToInt(GameConfig.JumpHoldTime / Time.fixedDeltaTime));
+
+        /// <summary>Zıplama durumu: bekleme sayacı ve kalan basılı tutma adımı.</summary>
+        public struct JumpState
+        {
+            public int Cooldown, Hold;
+        }
+
+        /// <summary>
+        /// KRK-FR-090 zıplama adımı (sunucu ve istemci tahmini aynısını kullanır). Yerdeyken basılırsa kalkış hızı
+        /// verilir; tuş basılı kaldıkça ve kafa yükseldikçe en çok JumpHoldSteps adım yukarı ek ivme uygulanır.
+        /// Bırakınca ek ivme biter, yeniden basmak havada etkisizdir. Zıpladıysa true.
+        /// </summary>
+        public static bool JumpStep(ref JumpState s, ref Vector3 v, bool held, Vector3 position, Collider self)
+        {
+            if (s.Hold > 0)
+            {
+                if (held && v.y > 0f)
+                {
+                    v.y += GameConfig.JumpHoldLift * Time.fixedDeltaTime;
+                    s.Hold--;
+                }
+                else s.Hold = 0;
+            }
+            if (s.Cooldown > 0)
+            {
+                s.Cooldown--;
+                return false;
+            }
+            if (!held || v.y >= 1f || !Grounded(position, self)) return false;
+            v.y = JumpSpeed;
+            s.Cooldown = JumpCooldownSteps;
+            s.Hold = JumpHoldSteps;
+            return true;
+        }
+
         static readonly RaycastHit[] Hits = new RaycastHit[8];
 
         /// <summary>

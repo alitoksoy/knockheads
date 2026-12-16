@@ -364,7 +364,7 @@ namespace Knockheads.Net
             var cam = Camera.main;
             Head own = null;
             foreach (var h in Head.All) if (h.IsOwner) { own = h; break; }
-            if (cam != null && Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 300f, ~0, QueryTriggerInteraction.Ignore))
+            if (cam != null && Physics.Raycast(cam.transform.position, cam.transform.forward, out var hit, 300f, Projectile.Layers.NoBarrier, QueryTriggerInteraction.Ignore))
             {
                 distance = hit.distance;
                 var head = hit.collider.GetComponentInParent<Head>();

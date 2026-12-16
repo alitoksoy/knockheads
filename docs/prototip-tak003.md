@@ -523,6 +523,26 @@ mermi sapmasının uç değerleri 13–15 m'ye indi ve bağlantı yeniden deneme
 ~0,45 m'lik ortalama sapma kaldı. AK-004'ün kapanması için girdi gönderen istemciyle kontrol hissi
 testi ve gerçek ortam (Linux, OVH, mobil ağ) ölçümü kaldı.
 
+## Ses ayrımı ve basılı tutunca yükselen zıplama (YGD v0.13, 16.12.2026)
+
+Telefonda deneme sonrası istek: atış, vurulma ve zıplama sesleri ayrı olsun; can kaybında tavukla ilgili bir ses;
+daha yüksek zıplama, basılı tutunca daha yükseğe (sınırlı).
+
+- Sesler: atış sapan "fiyuv" (tiz lastik tıngırtısı + hava sesi), vurulma "bonk", zıplama "boing", can kaybı tavuk
+  gıdaklaması "gıt-gıt-gıdaaak" (her kafada; kendinde 0,8, başkasında 0,5 ses; elenmede daha kalın). Yumurta atışı
+  gıdaklama yerine "plop". `SoundFx.Samples` örnekleri verir; `SoundExport.Export` WAV yazar.
+- Zıplama: kalkış hızı 1,9 m'den (sönümsüz) hesaplanır; sönümle kısa basış ≈1,5 m (önceki "1,4 m" sönümle gerçekte
+  ≈1,1 m'ydi). Basılı tutuldukça ve kafa yükseldikçe en çok 0,3 sn 11 m/sn² ek yukarı ivme: en çok ≈2,9 m.
+  Bırakınca biter; havada yeniden basmak etkisiz. Sunucu ve istemci tahmini aynı `Movement.JumpStep` ve
+  `JumpState` (bekleme + kalan basılı adım) kullanır; tahmin geçmişinde durum saklanır.
+- Dokunuş mandalı yerel zıplama olunca bırakılır; sonrası gerçekten basılı tutmadır (kısa dokunuş alçak kalır).
+- Dış duvarlar 3 m, engeller 2,8 m'ye kadar: engelden zıplayan duvarı aşabiliyordu. Duvarların üstüne 3–13 m
+  görünmez sınır (katman 11) eklendi; sunucu mermisi (katman 9) ve istemci mermisi (katman 8) çarpmaz; dürbün ve
+  nişan ışınları saymaz.
+- Ölçüm (60 sn, küçük harita, 4'er kişi zor bot, 2 otopilot istemci biri 20 ms gecikmeli): düzeltme %2,4 ve %2,3,
+  yükseklik düzeltmesi 2 ve 3 (≈1.400 durumda), sunucuda 118 zıplama, `max_abs_xz` 29,8 (alan yarısı 30: taşma yok),
+  hata yok. `jump_rise_max` 5,8 m: çarpışma/itme kaynaklı en yüksek, saf zıplama değil.
+
 ## Öneriler (sıradaki tur)
 
 1. **Kalan mermi sapması:** zemin sekmelerini de göndermek (≈ +10 kbps) ya da istemcide

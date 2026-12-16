@@ -37,7 +37,9 @@ namespace Knockheads.Game
         /// <summary>Kendi kafan hasar alınca boğuk darbe sesi (GNL-FR-050).</summary>
         void OnHpChanged(int previous, int current)
         {
-            if (_head.IsOwner && current < previous) SoundFx.Play(SoundFx.Kind.Hurt, transform.position, 0.7f);
+            // can kaybı: tavuk gıdaklaması (kendi kafanda daha yüksek; elenince daha kalın ve uzun)
+            if (current < previous)
+                SoundFx.Play(SoundFx.Kind.Squawk, transform.position, _head.IsOwner ? 0.8f : 0.5f, current == 0 ? 0.8f : 1f);
         }
 
         void OnDestroy()

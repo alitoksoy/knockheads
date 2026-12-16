@@ -41,8 +41,12 @@ namespace Knockheads.Game
         Collider _collider;
         Vector2 _move;
         bool _jump;
-        int _jumpCooldown; // fizik adımı (KRK-FR-090)
+        Movement.JumpState _jumpState; // KRK-FR-090
         public static int Jumps { get; private set; }
+        // ölçüm: zıplamada kalkış noktasına göre en yüksek yükseliş ve alanın merkezinden en uzak konum (görünmez sınır)
+        public static float MaxJumpRise { get; private set; }
+        public static float MaxAbsXZ { get; private set; }
+        float _jumpStartY = float.NaN;
         Vector3 _aim = Vector3.forward;
         float _pitch;
         bool _fire;
@@ -217,15 +221,21 @@ namespace Knockheads.Game
             if (!Alive.Value) return;
 
             // KRK-FR-090: yalnız bir şeyin üstündeyken; istemci tahmini aynı kuralı uygular (OwnerPrediction.Step)
-            if (_jumpCooldown > 0) _jumpCooldown--;
-            else if (_jump && _rb.linearVelocity.y < 1f && Movement.Grounded(_rb.position, _collider))
+            var v = _rb.linearVelocity;
+            var vy = v.y;
+            var pos = _rb.position;
+            if (Movement.JumpStep(ref _jumpState, ref v, _jump, pos, _collider))
             {
-                var v = _rb.linearVelocity;
-                v.y = Movement.JumpSpeed;
-                _rb.linearVelocity = v;
-                _jumpCooldown = Movement.JumpCooldownSteps;
                 Jumps++;
+                _jumpStartY = pos.y;
             }
+            else if (!float.IsNaN(_jumpStartY))
+            {
+                MaxJumpRise = Mathf.Max(MaxJumpRise, pos.y - _jumpStartY);
+                if (v.y < 0f && _jumpState.Cooldown == 0) _jumpStartY = float.NaN; // inişte ölçüm biter
+            }
+            MaxAbsXZ = Mathf.Max(MaxAbsXZ, Mathf.Max(Mathf.Abs(pos.x), Mathf.Abs(pos.z)));
+            if (v.y != vy) _rb.linearVelocity = v;
 
             var delta = Movement.VelocityChange(_rb.linearVelocity, _move, Movement.GroundFactor(transform.position), Time.fixedDeltaTime);
             if (delta != Vector3.zero) _rb.AddForce(delta, ForceMode.VelocityChange);

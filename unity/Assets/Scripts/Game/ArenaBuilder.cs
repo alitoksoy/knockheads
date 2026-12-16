@@ -48,6 +48,12 @@ namespace Knockheads.Game
             Box("Wall_S", new Vector3(0, 1.5f, -half - 0.5f), new Vector3(map.Size + 2, 3, 1), wallMaterial);
             Box("Wall_E", new Vector3(half + 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), wallMaterial);
             Box("Wall_W", new Vector3(-half - 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), wallMaterial);
+            // Görünmez üst sınır: zıplayan kafa (KRK-FR-090) engelden duvarı aşamasın; mermiler geçer
+            Projectile.Layers.ConfigureBarrier();
+            Barrier(new Vector3(0, 8f, half + 0.5f), new Vector3(map.Size + 2, 10, 1));
+            Barrier(new Vector3(0, 8f, -half - 0.5f), new Vector3(map.Size + 2, 10, 1));
+            Barrier(new Vector3(half + 0.5f, 8f, 0), new Vector3(1, 10, map.Size));
+            Barrier(new Vector3(-half - 0.5f, 8f, 0), new Vector3(1, 10, map.Size));
 
             // Engeller ve rampalar (OYN-FR-020): sabit tohum; doğuş bölgeleri boş bırakılır
             var rng = new System.Random(map.Seed);
@@ -93,6 +99,16 @@ namespace Knockheads.Game
             Debug.Log($"[Harita] {map.Name} ({map.Size:0}×{map.Size:0} m, {placed} engel, {map.Ramps} rampa)");
             Physics.SyncTransforms();
             Changed?.Invoke(map);
+        }
+
+        void Barrier(Vector3 pos, Vector3 size)
+        {
+            var go = new GameObject("WallBarrier");
+            go.transform.SetParent(_root);
+            go.transform.position = pos;
+            go.transform.localScale = size;
+            go.AddComponent<BoxCollider>();
+            go.layer = Projectile.Layers.HeadBarrier;
         }
 
         GameObject Box(string name, Vector3 pos, Vector3 size, Material mat)

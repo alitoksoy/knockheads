@@ -58,7 +58,7 @@ namespace Knockheads.Game
             for (var t = 0f; t < 4f; t += dt)
             {
                 var step = v * dt + 0.5f * dt * dt * g;
-                if (Physics.SphereCast(p, 0.45f, step.normalized, out var hit, step.magnitude, ~0, QueryTriggerInteraction.Ignore)
+                if (Physics.SphereCast(p, 0.45f, step.normalized, out var hit, step.magnitude, Projectile.Layers.NoBarrier, QueryTriggerInteraction.Ignore)
                     && hit.collider.GetComponentInParent<Head>() != own)
                 {
                     point = p + step.normalized * hit.distance;
