@@ -15,7 +15,7 @@ namespace Knockheads.Game
         const int Rate = 22050;
         const int Voices = 20;
 
-        static AudioClip[] _clips;
+        static AudioClip[][] _clips; // tür başına bir ya da daha çok çeşit (kayıtlı seslerde rastgele seçilir)
         static AudioSource[] _pool;
         static int _next;
         static bool _ready, _disabled;
@@ -39,7 +39,8 @@ namespace Knockheads.Game
             src.transform.position = position;
             src.pitch = pitch * Random.Range(0.94f, 1.06f);
             src.volume = Mathf.Clamp01(volume);
-            src.clip = _clips[(int)kind];
+            var variants = _clips[(int)kind];
+            src.clip = variants[variants.Length == 1 ? 0 : Random.Range(0, variants.Length)];
             src.Play();
         }
 
@@ -71,11 +72,29 @@ namespace Knockheads.Game
                 _pool[i] = s;
             }
 
-            _clips = new AudioClip[(int)Kind.Count];
-            for (var k = 0; k < (int)Kind.Count; k++) _clips[k] = Make((Kind)k);
+            _clips = new AudioClip[(int)Kind.Count][];
+            for (var k = 0; k < (int)Kind.Count; k++) _clips[k] = Recorded((Kind)k) ?? new[] { Make((Kind)k) };
             AudioListener.volume = Muted ? 0f : 1f;
             _ready = true;
             return true;
+        }
+
+        /// <summary>
+        /// Kayıtlı ses (Resources/Sounds): "Tür.wav" ya da çeşitleri "Tür_1.wav", "Tür_2.wav"… Yoksa null; ses kodla
+        /// üretilir. Kaynaklar ve lisanslar Resources/Sounds/KAYNAKLAR.md'de (YGD AK-023).
+        /// </summary>
+        static AudioClip[] Recorded(Kind kind)
+        {
+            var single = Resources.Load<AudioClip>("Sounds/" + kind);
+            if (single != null) return new[] { single };
+            var list = new System.Collections.Generic.List<AudioClip>();
+            for (var i = 1; ; i++)
+            {
+                var c = Resources.Load<AudioClip>($"Sounds/{kind}_{i}");
+                if (c == null) break;
+                list.Add(c);
+            }
+            return list.Count > 0 ? list.ToArray() : null;
         }
 
         // --- üretim ---
