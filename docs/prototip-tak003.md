@@ -430,8 +430,12 @@ sınıfı silmiş, istemcide engellerin çarpıştırıcısı yoktu; `Assets/lin
 Telefon geri bildirimi: dürbünde açı verince görüş de kalkıyor, hedef görüşten çıktığı için açılı atış
 yapılamıyordu. Düzeltme: dürbünde görüş düz kalır (2° aşağı), dikey sürükleme yalnız atış açısını değiştirir;
 merminin ilk çarpacağı yer (aynı yön, hız ve yerçekimiyle istemcide hesaplanır, `Scope.PredictImpact`) nişangâhta
-turuncu halka ve mesafeyle işaretlenir, rakip kafaya denk gelirse kırmızı. Mac'te derlendi; simülatör ve telefonda
-henüz denenmedi.
+turuncu halka ve mesafeyle işaretlenir, rakip kafaya denk gelirse kırmızı. Simülatörde: açı 40°'de görüş düz
+kaldı, düşüş işareti 42 m'de.
+
+Derleme hatası (16.12.2026): `ArenaBuilder` bileşeni `Maps.cs` içindeydi; Unity bileşen dosyasının adını sınıf
+adıyla eşleştirir. Önbellek sıcakken çalıştı, yeniden başlatmadan sonra sahnede betik "kayıp" göründü ve `level0`
+bozuk çıktı (Mac ve iOS uygulaması açılışta kapanıyordu). Sınıf `ArenaBuilder.cs`'e taşındı.
 
 ## Değerlendirme
 
