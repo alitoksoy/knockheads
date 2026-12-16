@@ -7,7 +7,7 @@ namespace Knockheads.Net
 {
     /// <summary>
     /// Haritayı istemcilere bildirir (OYN-FR-060/070): bağlanan istemciye ve harita değişince herkese güvenilir
-    /// "kh.map" mesajıyla harita kimliği gider; istemci aynı tanımdan arenayı kurar.
+    /// "kh.map" mesajıyla harita kimliği ve maçın teması (KRK-FR-080) gider; istemci aynı tanımdan arenayı kurar.
     /// Oyuncunun harita isteği kontrol isteğiyle birlikte gelir (Head.RequestControlRpc).
     /// </summary>
     public static class MapSync
@@ -27,9 +27,11 @@ namespace Knockheads.Net
             nm.CustomMessagingManager.RegisterNamedMessageHandler(MessageName, (_, reader) =>
             {
                 reader.ReadValueSafe(out byte id);
+                reader.ReadValueSafe(out byte theme);
                 var map = MapCatalog.ById(id);
-                Debug.Log($"[Client] harita: {map.Name}");
+                Debug.Log($"[Client] harita: {map.Name}, tema: {Theme.Names[Mathf.Min(theme, Theme.Names.Length - 1)]}");
                 ArenaBuilder.Instance?.Build(map);
+                Theme.Set(theme);
             });
         }
 
@@ -43,8 +45,9 @@ namespace Knockheads.Net
         static void SendTo(ulong clientId)
         {
             if (ArenaBuilder.Current == null) return;
-            using var writer = new FastBufferWriter(1, Allocator.Temp);
+            using var writer = new FastBufferWriter(2, Allocator.Temp);
             writer.WriteValueSafe(ArenaBuilder.Current.Id);
+            writer.WriteValueSafe(Theme.Current); // KRK-FR-080
             _nm.CustomMessagingManager.SendNamedMessage(MessageName, clientId, writer, NetworkDelivery.ReliableSequenced);
         }
     }

@@ -437,6 +437,34 @@ Derleme hatası (16.12.2026): `ArenaBuilder` bileşeni `Maps.cs` içindeydi; Uni
 adıyla eşleştirir. Önbellek sıcakken çalıştı, yeniden başlatmadan sonra sahnede betik "kayıp" göründü ve `level0`
 bozuk çıktı (Mac ve iOS uygulaması açılışta kapanıyordu). Sınıf `ArenaBuilder.cs`'e taşındı.
 
+## Karakter yüzü, tavuk teması ve reklam panoları (YGD v0.11, 16.12.2026)
+
+Kullanıcı karakterlerin seçilebilir, esprili yüzleri olmasını; oyunun bir de tavuk sürümünü (mermiler yumurta,
+çarpınca kırılıp içi saçılsın) ve engel/duvarlarda reklam alanlarını istedi (YGD KRK-FR-070/080, FZK-FR-080,
+OYN-FR-090; AK-019…021).
+
+- **Yüz** (`Appearance.cs`, `FaceBuilder.cs`, `FaceAnimator.cs`): 7 göz, 6 burun, 7 ağız, 6 aksesuar; seçim tek
+  `ushort` (parça başına 4 bit) olarak `Head.Look` ağ değişkeninde. İstemci seçimini kontrol isteğiyle yollar,
+  botlara sunucu rastgele verir. Parçalar istemcide basit şekillerden kurulur, çarpıştırıcıları yoktur (isabet
+  küresi aynı). Oynak göz bebekleri ve antenler kafanın ivmesiyle sallanır, pervane hızla döner. Kendi kafası
+  dürbündeyken yüz parçaları gizlenir. Bağlantı ekranında seçim ve dönen önizleme.
+- **Tavuk teması** (`Theme`): maçın teması harita mesajında (`kh.map`, artık 2 bayt) gider. Tavuk: gaga, gıdı,
+  ibik (aksesuar yoksa), kanatlar (atışta ve hızlı koşarken çırpar), kuyruk ve ayaklar; göz ve aksesuar seçimi
+  korunur. Sunucuda yumurta kafa / engel / duvar / yumurta çarpmasında hemen biter (hasar ve itme uygulanır,
+  sekme yok); zeminde yuvarlanır. İstemcide mermi küresi yerine uçuş yönüne dönen yumurta görünür; bitişte
+  `EggSplat`: kabuk parçaları ve sarı damlalar saçılır, sarısı ve akı yere yayılıp 5 sn kalır; bir kafanın dibinde
+  kırıldıysa sarısı 3 sn o kafanın üstünde aşağı akar.
+- **Reklam panoları** (`ArenaBuilder.Billboard`): dış duvarların iç yüzünde 20 m arayla, geniş/yüksek engellerin
+  üçte birinde; çerçeve + zemin + yazı, çarpıştırıcısız, yalnız istemcide. Yer tutucu metinler (gerçek marka yok).
+  Panolar ayrı tohumla yerleşir, harita yerleşimi değişmedi.
+
+Ölçüm (tavuk teması, Küçük Meydan, takım başına 4 zor bot + 2 otomatik istemci, 35 sn): 761 atış; istemci başına
+mermi düzeltmesi 2 (yumurta sekmediği için düzeltme yalnız sürüklenmede gider); istisna yok. Tema ve harita isteği maçta
+başka oyuncu varken reddedildi; yüz seçimi sunucuya ulaştı.
+iOS Simülatöründe: bağlantı ekranında yüz seçimi ve dönen önizleme (kafa ve tavuk), "Tavuk" ile bağlanınca sunucu
+temayı değiştirdi; oyunda tavuklar, uçan yumurtalar, kabuk parçaları, yerde sarı/ak birikintisi, kafada sarı ve
+duvar/engel panolarının yazıları görüldü.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

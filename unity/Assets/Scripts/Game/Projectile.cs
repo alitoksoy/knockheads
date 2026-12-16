@@ -63,6 +63,8 @@ namespace Knockheads.Game
         Rigidbody _rb;
         Collider _collider;
         Renderer _renderer;
+        Transform _egg; // tavuk teması: kürenin yerine yumurta görünür (FZK-FR-080)
+        Color _shell;
         Head _shooter;
         ushort _id;
         bool _authoritative;
@@ -120,6 +122,7 @@ namespace Knockheads.Game
             _authoritative = authoritative;
             _rb.mass *= Ammo.MassMultiplier;
             if (!authoritative && _renderer != null && Ammo.Tint != Color.white) _renderer.material.color = Ammo.Tint;
+            if (!authoritative && Theme.IsChicken) MakeEgg();
             _dieAt = Time.time + GameConfig.ProjectileLifetime + (authoritative ? 0f : ClientGrace);
             Active[id] = this;
         }
@@ -158,6 +161,7 @@ namespace Knockheads.Game
                 _rb.linearVelocity = v;
                 SetVisible(true);
                 _started = true;
+                if (_shooter != null) _shooter.GetComponentInChildren<FaceAnimator>()?.Flap();
             }
 
             while (_pending.Count > 0 && _pending[0].t <= now)
@@ -196,6 +200,30 @@ namespace Knockheads.Game
             }
 
             if (now >= _endTime) Remove();
+        }
+
+        /// <summary>İstemci: küre görselini yumurtayla değiştir; uzun ekseni uçuş yönüne döner.</summary>
+        void MakeEgg()
+        {
+            _shell = Ammo.Tint == Color.white ? EggSplat.Shell : Color.Lerp(EggSplat.Shell, Ammo.Tint, 0.45f);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            DestroyImmediate(go.GetComponent<Collider>());
+            go.name = "Egg";
+            _egg = go.transform;
+            _egg.SetParent(transform, false);
+            _egg.localScale = new Vector3(0.8f, 1.05f, 0.8f);
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = FaceBuilder.Mat(_shell);
+            _renderer.enabled = false;
+            _renderer = r; // görünürlük artık yumurtada
+        }
+
+        void LateUpdate()
+        {
+            if (_egg == null) return;
+            var v = _rb.linearVelocity;
+            if (v.sqrMagnitude > 0.5f)
+                _egg.rotation = Quaternion.LookRotation(v) * Quaternion.Euler(90f, Time.time * 200f % 360f, 0f);
         }
 
         /// <summary>Çarpışmasız kısa ileri sarma (dt genelde bir iki fizik adımı).</summary>
@@ -243,7 +271,8 @@ namespace Knockheads.Game
             // Sekme sınırı yalnız kafa, engel, duvar ve mermi çarpmaları için.
             if (collision.collider.TryGetComponent<GroundZone>(out _)) return;
 
-            if (++_bounces > Ammo.MaxBounces) End();
+            // tavuk teması: yumurta ilk çarpmada kırılır, sekmez (FZK-FR-080)
+            if (Theme.IsChicken || ++_bounces > Ammo.MaxBounces) End();
             else if (_shooter != null)
             {
                 _eventThisStep = true;
@@ -281,6 +310,7 @@ namespace Knockheads.Game
 
         public void Remove()
         {
+            if (!_authoritative && _started && _egg != null) EggSplat.Spawn(_rb.position, _rb.linearVelocity, _shell);
             if (Active.TryGetValue(_id, out var p) && p == this) Active.Remove(_id);
             Destroy(gameObject);
         }

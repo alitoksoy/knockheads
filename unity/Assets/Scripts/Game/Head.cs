@@ -20,6 +20,8 @@ namespace Knockheads.Game
         public readonly NetworkVariable<byte> Slot = new(); // HeadSync paketindeki kısa kimlik
         public readonly NetworkVariable<byte> HeavyLeftNet = new(GameConfig.HeavyPerMatch);
         public readonly NetworkVariable<ushort> Kills = new();
+        /// <summary>Yüz seçimi (KRK-FR-070, <see cref="Game.Look"/>); botlara rastgele verilir.</summary>
+        public readonly NetworkVariable<ushort> Look = new();
         /// <summary>Şarjör durumu; yalnız sahibi okur (MHM-FR-060 göstergesi), botlarınki hiçbir istemciye gitmez.</summary>
         public readonly NetworkVariable<MagazineState> Magazine = new(default, NetworkVariableReadPermission.Owner);
 
@@ -116,11 +118,13 @@ namespace Knockheads.Game
 
         /// <summary>Herhangi bir kafa üzerinden çağrılır; sunucu istemciye boştaki bir kafayı verir.</summary>
         [Rpc(SendTo.Server, RequireOwnership = false)]
-        public void RequestControlRpc(byte desiredMap = 255, RpcParams rpcParams = default)
+        public void RequestControlRpc(byte desiredMap = 255, byte desiredTheme = 255, ushort look = 0, RpcParams rpcParams = default)
         {
             if (Match == null) return;
-            if (desiredMap != 255) Match.RequestMap(rpcParams.Receive.SenderClientId, desiredMap);
-            Match.AssignPlayer(rpcParams.Receive.SenderClientId);
+            var client = rpcParams.Receive.SenderClientId;
+            if (desiredMap != 255) Match.RequestMap(client, desiredMap);
+            if (desiredTheme != 255) Match.RequestTheme(client, desiredTheme);
+            Match.AssignPlayer(client, look);
         }
 
         /// <summary>Girdi ve önceki iki girdi birlikte gönderilir; kaybolan paket sonrakiyle telafi edilir.</summary>

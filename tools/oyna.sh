@@ -7,6 +7,7 @@
 #   tools/oyna.sh -tick 20                 # 20 Hz ağ tick'i
 #   tools/oyna.sh -teamSize 10             # tam maç: takım başına 10 kafa (YGD)
 #   tools/oyna.sh -map buyuk               # harita: kucuk (60 m) / orta (90 m, varsayılan) / buyuk (120 m)
+#   tools/oyna.sh -tema tavuk              # tavuk teması (yumurta atar); -look 1,2,3,4 ile yüz seçimi
 #
 # Ek argümanlar hem sunucuya hem istemciye geçer. Loglar: /tmp/knockheads-*.log
 set -e

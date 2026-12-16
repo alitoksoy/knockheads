@@ -18,6 +18,7 @@ namespace Knockheads.Game
 
         readonly List<Head> _heads = new();
         readonly int[] _kills = new int[GameConfig.Teams];
+        readonly System.Random _rng = new(1234);
 
         public IReadOnlyList<Head> Heads => _heads;
         public int KillsOf(int team) => _kills[team];
@@ -35,6 +36,7 @@ namespace Knockheads.Game
                 head.NetworkObject.Spawn(true);
                 head.Team.Value = (byte)team;
                 head.Slot.Value = (byte)_heads.Count;
+                head.Look.Value = Look.Random(_rng);
                 _heads.Add(head);
             }
         }
@@ -53,13 +55,29 @@ namespace Knockheads.Game
         public void RequestMap(ulong clientId, byte mapId)
         {
             if (mapId >= MapCatalog.All.Length || ArenaBuilder.Current?.Id == mapId) return;
+            if (OtherPlayerPresent(clientId, "harita")) return;
+            ChangeMap(MapCatalog.ById(mapId));
+        }
+
+        /// <summary>Tema isteği (KRK-FR-080; prototip: harita gibi bağlanan oyuncu seçer, AK-020).</summary>
+        public void RequestTheme(ulong clientId, byte theme)
+        {
+            if (theme >= Theme.Names.Length || theme == Theme.Current) return;
+            if (OtherPlayerPresent(clientId, "tema")) return;
+            Theme.Set(theme);
+            Knockheads.Net.MapSync.Broadcast();
+            Debug.Log($"[Server] tema: {Theme.Names[theme]}");
+        }
+
+        bool OtherPlayerPresent(ulong clientId, string what)
+        {
             foreach (var h in _heads)
                 if (!h.IsOwnedByServer && h.OwnerClientId != clientId)
                 {
-                    Debug.Log($"[Server] harita isteği reddedildi: maçta başka oyuncu var");
-                    return;
+                    Debug.Log($"[Server] {what} isteği reddedildi: maçta başka oyuncu var");
+                    return true;
                 }
-            ChangeMap(MapCatalog.ById(mapId));
+            return false;
         }
 
         public void ChangeMap(MapDef map)
@@ -78,7 +96,7 @@ namespace Knockheads.Game
         }
 
         /// <summary>İstemciye boştaki bir kafayı verir; takımlar sırayla doldurulur.</summary>
-        public void AssignPlayer(ulong clientId)
+        public void AssignPlayer(ulong clientId, ushort look)
         {
             var assigned = 0;
             foreach (var h in _heads)
@@ -95,8 +113,9 @@ namespace Knockheads.Game
             if (pick == null) return;
 
             pick.NetworkObject.ChangeOwnership(clientId);
+            pick.Look.Value = look;
             pick.OnAssignedToPlayer();
-            Debug.Log($"[Server] istemci {clientId} -> kafa {pick.Slot.Value} (takım {pick.Team.Value})");
+            Debug.Log($"[Server] istemci {clientId} -> kafa {pick.Slot.Value} (takım {pick.Team.Value}), yüz: {Look.Describe(look)}");
         }
 
         public Head NearestEnemy(Head self)

@@ -3,8 +3,9 @@ using UnityEngine;
 namespace Knockheads.Game
 {
     /// <summary>
-    /// İstemci: kafanın görünümü. Elenmiş kafayı gizler ve yüzünü döndürür: kendi kafası nişan yönüne,
-    /// diğerleri hareket yönüne bakar. Sunucuda kafalarda fiziksel dönme kapalıdır (ADR-008), dönüş yalnız görseldir.
+    /// İstemci: kafanın görünümü. Yüzü (KRK-FR-070) ya da tavuğu (KRK-FR-080) kurar; seçim, takım ya da tema
+    /// değişince yeniden kurar. Elenmiş kafayı gizler ve yüzünü döndürür: kendi kafası nişan yönüne, diğerleri
+    /// hareket yönüne bakar. Sunucuda kafalarda fiziksel dönme kapalıdır (ADR-008), dönüş yalnız görseldir.
     /// </summary>
     [RequireComponent(typeof(Head))]
     public sealed class HeadVisual : MonoBehaviour
@@ -13,14 +14,42 @@ namespace Knockheads.Game
 
         Head _head;
         Renderer[] _renderers;
+        Renderer[] _faceRenderers = new Renderer[0];
         Vector3 _lastPos;
-        bool _shown = true;
+        bool _shown = true, _faceHidden;
 
         void Awake()
         {
             _head = GetComponent<Head>();
-            _renderers = GetComponentsInChildren<Renderer>();
             _lastPos = transform.position;
+        }
+
+        void Start()
+        {
+            Rebuild();
+            _head.Look.OnValueChanged += OnByteChanged;
+            _head.Team.OnValueChanged += OnTeamChanged;
+            Theme.Changed += Rebuild;
+        }
+
+        void OnDestroy()
+        {
+            _head.Look.OnValueChanged -= OnByteChanged;
+            _head.Team.OnValueChanged -= OnTeamChanged;
+            Theme.Changed -= Rebuild;
+        }
+
+        void OnByteChanged(ushort _, ushort __) => Rebuild();
+        void OnTeamChanged(byte _, byte __) => Rebuild();
+
+        void Rebuild()
+        {
+            var team = GameConfig.TeamColors[_head.Team.Value % GameConfig.TeamColors.Length];
+            var face = FaceBuilder.Build(transform, _head.Look.Value, Theme.Current, team);
+            _faceRenderers = face.GetComponentsInChildren<Renderer>();
+            _renderers = GetComponentsInChildren<Renderer>();
+            foreach (var r in _renderers) if (r != null) r.enabled = _shown;
+            _faceHidden = false;
         }
 
         void LateUpdate()
@@ -28,13 +57,24 @@ namespace Knockheads.Game
             var alive = _head.Alive.Value;
             if (alive != _shown)
             {
-                foreach (var r in _renderers) r.enabled = alive;
+                _renderers = GetComponentsInChildren<Renderer>(true);
+                foreach (var r in _renderers) if (r != null) r.enabled = alive;
                 _shown = alive;
+                _faceHidden = false;
+            }
+
+            // dürbünde kendi şapkası/gözü görüşü kapatmasın
+            var own = TryGetComponent<OwnerPrediction>(out var prediction);
+            var hideFace = own && Scope.Active && alive;
+            if (hideFace != _faceHidden)
+            {
+                foreach (var r in _faceRenderers) if (r != null) r.enabled = !hideFace && _shown;
+                _faceHidden = hideFace;
             }
 
             var pos = transform.position;
             Vector3 dir;
-            if (TryGetComponent<OwnerPrediction>(out var own)) dir = own.AimDirection;
+            if (own) dir = prediction.AimDirection;
             else
             {
                 dir = pos - _lastPos;

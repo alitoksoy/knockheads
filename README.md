@@ -23,6 +23,12 @@ tools/oyna.sh
 - Savaş alanları (YGD OYN-FR-060…080): Küçük Meydan 60 m, Orta Vadi 90 m (varsayılan), Büyük Ova 120 m; her
   haritanın engel ve rampa yerleşimi sabittir. Seçim: bağlantı ekranında ya da `tools/oyna.sh -map buyuk`
   (`kucuk` / `orta` / `buyuk`). Sunucuda başka oyuncu yoksa maç istenen haritada baştan başlar.
+- Karakter (KRK-FR-070): bağlantı ekranında göz, burun, ağız ve aksesuar seçilir (◀ ▶ ya da "Rastgele yüz"),
+  dönen önizlemede görünür ve hatırlanır; botların yüzü rastgeledir. Test için `-look 1,2,3,4` (0 tabanlı).
+- Tavuk teması (KRK-FR-080, FZK-FR-080): bağlantı ekranında "Tavuk" ya da `-tema tavuk`. Kafalar tavuk, mermiler
+  yumurta olur; yumurta ilk çarpmada (zemin hariç) kırılır, sekmez; kabuk saçılır, sarısı yere ya da çarptığı
+  kafaya yayılır. Tema maç içindir: harita gibi, sunucuda başka oyuncu yoksa bağlanan oyuncunun seçimi geçer.
+- Engel ve dış duvarlarda yer tutucu reklam panoları (OYN-FR-090, F2): yalnız görsel, çarpışmayı değiştirmez.
 - İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile
   12 m/sn'ye kadar hızlanır; yön değişince seyir hızına iner, bırakınca yavaşlar (zemin katsayısı sınıra da uygulanır).
 - Dürbün (KNT-FR-040): sağ tık basılıyken kafanın gözünden yakınlaşır (Gelişmiş'te 4×, diğerlerinde 2×); mil

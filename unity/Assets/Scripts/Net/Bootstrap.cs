@@ -39,6 +39,12 @@ namespace Knockheads.Net
         int _menuMap = MapCatalog.DefaultId;
         byte _desiredMap = 255; // istemcinin istediği harita (255: sunucudaki kalsın)
         byte DesiredMap => _desiredMap;
+        byte _desiredTheme = 255; // istenen tema (KRK-FR-080; 255: sunucudaki kalsın)
+        ushort _look;             // yüz seçimi (KRK-FR-070)
+        int _menuTheme;
+        GameObject _preview;      // menüde dönen karakter önizlemesi
+        ushort _previewLook = ushort.MaxValue;
+        int _previewTheme = -1;
         bool _play;
 
         const float ConnectTimeout = 5f;   // TAK-012: bu sürede bağlanamazsa yeniden dene
@@ -61,6 +67,8 @@ namespace Knockheads.Net
                     _play = true;
                     _menuIp = PlayerPrefs.GetString("server", _menuIp);
                     _menuMap = Mathf.Clamp(PlayerPrefs.GetInt("map", MapCatalog.DefaultId), 0, MapCatalog.All.Length - 1);
+                    _menuTheme = Mathf.Clamp(PlayerPrefs.GetInt("theme", Theme.Head), 0, Theme.Names.Length - 1);
+                    _look = PlayerPrefs.HasKey("look") ? (ushort)PlayerPrefs.GetInt("look") : Look.Random(new System.Random());
                 }
                 return;
             }
@@ -96,6 +104,8 @@ namespace Knockheads.Net
                 _metrics.CsvPath = StringArg("-metrics", null);
                 var map = MapCatalog.ByKey(StringArg("-map", MapCatalog.ById(MapCatalog.DefaultId).Key));
                 ArenaBuilder.Instance.Build(map);
+                Theme.Set(Theme.ByKey(StringArg("-tema", "kafa")));
+                Debug.Log($"[Server] tema {Theme.Names[Theme.Current]}");
                 MapSync.StartServer(_nm);
                 match.StartMatch();
                 var sync = gameObject.AddComponent<HeadSync>();
@@ -109,6 +119,8 @@ namespace Knockheads.Net
                 _play = HasArg("-play");
                 Scope.ForceForTest = HasArg("-scope");
                 if (HasArg("-map")) _desiredMap = MapCatalog.ByKey(StringArg("-map", "")).Id;
+                if (HasArg("-tema")) _desiredTheme = Theme.ByKey(StringArg("-tema", ""));
+                _look = HasArg("-look") ? Look.Parse(StringArg("-look", "")) : Look.Random(new System.Random());
                 StartClientMode(StringArg("-ip", "127.0.0.1"), port, tick);
             }
 
@@ -167,14 +179,17 @@ namespace Knockheads.Net
 
         void OnGUI()
         {
-            if (!_menu) return;
+            if (!_menu) { DestroyPreview(); return; }
             var scale = Screen.height / 720f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             var big = new GUIStyle(GUI.skin.textField) { fontSize = 26, alignment = TextAnchor.MiddleLeft };
             var btn = new GUIStyle(GUI.skin.button) { fontSize = 26 };
+            var small = new GUIStyle(btn) { fontSize = 20 };
             var label = new GUIStyle(GUI.skin.label) { fontSize = 20 };
-            var x = Screen.width / scale / 2f - 240f;
-            GUI.Box(new Rect(x - 20, 120, 520, 500), "");
+            var center = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
+            var x = Screen.width / scale / 2f - 500f; // sol sütun: bağlantı ve harita
+            var x1 = x + 520f;                        // sağ sütun: karakter
+            GUI.Box(new Rect(x - 20, 120, 1040, 500), "");
             GUI.Label(new Rect(x, 130, 480, 40), "Knockheads — prototip", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
             GUI.Label(new Rect(x, 210, 100, 50), "Sunucu", label);
             _menuIp = GUI.TextField(new Rect(x + 100, 205, 250, 56), _menuIp, big);
@@ -185,9 +200,14 @@ namespace Knockheads.Net
                 _status = "Bağlanıyor…";
                 PlayerPrefs.SetString("server", _menuIp.Trim());
                 PlayerPrefs.SetInt("map", _menuMap);
+                PlayerPrefs.SetInt("theme", _menuTheme);
+                PlayerPrefs.SetInt("look", _look);
                 _desiredMap = (byte)_menuMap;
+                _desiredTheme = (byte)_menuTheme;
                 PlayerPrefs.Save();
+                DestroyPreview();
                 StartClientMode(_menuIp.Trim(), port, IntArg("-tick", 30));
+                return;
             }
             // Harita seçimi (OYN-FR-070): sunucuda başka oyuncu yoksa maç bu haritada başlar
             GUI.Label(new Rect(x, 365, 480, 30), "Savaş alanı", label);
@@ -195,15 +215,74 @@ namespace Knockheads.Net
             {
                 var m = MapCatalog.All[i];
                 var bw = 480f / MapCatalog.All.Length;
-                var old = GUI.backgroundColor;
-                if (i == _menuMap) GUI.backgroundColor = new Color(1f, 0.8f, 0.2f);
-                if (GUI.Button(new Rect(x + i * bw, 395, bw - 8, 64), $"{m.Name}\n{m.Size:0} m", new GUIStyle(btn) { fontSize = 20 })) _menuMap = i;
-                GUI.backgroundColor = old;
+                if (Choice(new Rect(x + i * bw, 395, bw - 8, 64), $"{m.Name}\n{m.Size:0} m", i == _menuMap, small)) _menuMap = i;
             }
             GUI.Label(new Rect(x, 470, 480, 140),
                 (Application.isMobilePlatform
                     ? "Sol: hareket   Sağ: sürükleyerek bakış ve açı\nATEŞ düğmesi   Seçiciyi kaydır: mühimmat\n"
                     : "WASD: hareket   Fare: nişan   Sol tık: ateş\nQ / E / 1–4: mühimmat   V: kamera   Esc: çık\n") + _status, label);
+
+            // Karakter (KRK-FR-070) ve tema (KRK-FR-080): önizleme solda, tema ve rastgele sağda
+            GUI.Label(new Rect(x1, 130, 480, 40), "Karakter", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
+            UpdatePreview(new Vector2(x1 + 110, 275), scale);
+            GUI.Label(new Rect(x1 + 240, 175, 240, 30), "Tema (maç için)", label);
+            for (var t = 0; t < Theme.Names.Length; t++)
+                if (Choice(new Rect(x1 + 240 + t * 120, 205, 112, 56), Theme.Names[t], t == _menuTheme, small)) _menuTheme = t;
+            if (GUI.Button(new Rect(x1 + 240, 280, 232, 56), "Rastgele yüz", small)) _look = Look.Random(new System.Random());
+            for (var p = 0; p < Look.Parts; p++)
+            {
+                var y = 395 + p * 54;
+                var disabled = _menuTheme == Theme.Chicken && (p == Look.Nose || p == Look.Mouth); // tavukta gaga var
+                GUI.Label(new Rect(x1, y, 110, 48), Look.PartNames[p], label);
+                var value = Look.Get(_look, p);
+                if (GUI.Button(new Rect(x1 + 110, y, 60, 48), "◀", small)) _look = Look.Set(_look, p, value - 1);
+                GUI.Label(new Rect(x1 + 175, y, 240, 48), disabled ? $"({Look.Options[p][value]})" : Look.Options[p][value], center);
+                if (GUI.Button(new Rect(x1 + 420, y, 60, 48), "▶", small)) _look = Look.Set(_look, p, value + 1);
+            }
+        }
+
+        static bool Choice(Rect r, string text, bool selected, GUIStyle style)
+        {
+            var old = GUI.backgroundColor;
+            if (selected) GUI.backgroundColor = new Color(1f, 0.8f, 0.2f);
+            var clicked = GUI.Button(r, text, style);
+            GUI.backgroundColor = old;
+            return clicked;
+        }
+
+        /// <summary>Menüde seçili yüzle dönen bir kafa; GUI koordinatındaki noktanın önünde durur.</summary>
+        void UpdatePreview(Vector2 guiCenter, float scale)
+        {
+            var cam = Camera.main;
+            if (cam == null || Event.current.type != EventType.Repaint) return;
+            if (_preview == null)
+            {
+                _preview = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                _preview.name = "MenuPreview";
+                Destroy(_preview.GetComponent<Collider>());
+                _preview.GetComponent<Renderer>().sharedMaterial = FaceBuilder.Mat(GameConfig.TeamColors[0]);
+            }
+            if (_previewLook != _look || _previewTheme != _menuTheme)
+            {
+                FaceBuilder.Build(_preview.transform, _look, (byte)_menuTheme, GameConfig.TeamColors[0]);
+                _previewLook = _look;
+                _previewTheme = _menuTheme;
+            }
+            const float distance = 5f;
+            var pos = cam.ScreenToWorldPoint(new Vector3(guiCenter.x * scale, Screen.height - guiCenter.y * scale, distance));
+            _preview.transform.position = pos;
+            _preview.transform.rotation = Quaternion.LookRotation(cam.transform.position - pos) *
+                                          Quaternion.Euler(0f, Mathf.Sin(Time.time * 0.8f) * 40f, 0f);
+            var visibleHeight = 2f * distance * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            _preview.transform.localScale = Vector3.one * (150f / 720f * visibleHeight); // ≈150 birim çap
+        }
+
+        void DestroyPreview()
+        {
+            if (_preview == null) return;
+            Destroy(_preview);
+            _preview = null;
+            _previewLook = ushort.MaxValue;
         }
 
         void Update() => NetClock.Sync(_nm);
@@ -232,7 +311,7 @@ namespace Knockheads.Net
                     if (_play)
                     {
                         while (Head.All.Count == 0) yield return null;
-                        Head.All[0].RequestControlRpc(DesiredMap);
+                        Head.All[0].RequestControlRpc(DesiredMap, _desiredTheme, _look);
                     }
                     yield break;
                 }
