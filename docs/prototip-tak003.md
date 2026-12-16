@@ -465,6 +465,35 @@ iOS Simülatöründe: bağlantı ekranında yüz seçimi ve dönen önizleme (ka
 temayı değiştirdi; oyunda tavuklar, uçan yumurtalar, kabuk parçaları, yerde sarı/ak birikintisi, kafada sarı ve
 duvar/engel panolarının yazıları görüldü.
 
+## Zıplama, ses efektleri ve uygulama simgesi (YGD v0.12, 16.12.2026)
+
+Kullanıcı atış ve çarpma sesleri, karakter için zıplama ve uygulamanın telefonda bir simgesi olmasını istedi
+(YGD GNL-FR-050/060, KRK-FR-090, KNT-FR-050; AK-022…023).
+
+- **Zıplama:** girdi bayrağının 4. biti (`InputFrame.Jump`, paket boyu değişmedi). Sunucu, kafa bir şeyin üstündeyse
+  (zemin, rampa, engel, kafa; `Movement.Grounded`: kafadan biraz küçük küre kısa mesafe aşağı süpürülür, yan duvar
+  sayılmaz) ve düşey hız 1 m/sn'den küçükse 1,4 m yüksekliğe yetecek kalkış hızını verir; iki zıplama arası 0,3 sn.
+  Havada yön kontrolü tam. İstemci tahmini artık yüksekliği de hesaplar (yerçekimi, zemin düzlemi, engel üstü,
+  inişte sekme); sunucuyla yükseklik farkı 0,3 m'yi aşarsa da uzlaştırır ve bunu ayrı sayar. Kısa dokunuş 6 fizik
+  adımı boyunca istenir (sunucu yerde gördüğü ilk adımda uygular). Dokunmatikte mühimmat seçicinin solunda
+  "ZIPLA" düğmesi (basılı tutunca her inişte yeniden), klavyede boşluk. Botlar 2–5 sn'de bir (Kolay 4–9 sn) ve
+  engele takılınca zıplar.
+- **Sesler** (`SoundFx`): ses dosyası yok, her ses ilk kullanımda kodla üretilir. Atış "pof" (ağırda derin "gümp",
+  tavukta gıdaklama), kafaya "bonk", engel/duvara "tok", mermiye "tık", yumurtada çatırtı + "şlap", zıplamada
+  "boing", kendi hasarında boğuk darbe. Çarpma sesleri sunucunun zaman damgalı sekme/bitiş olaylarıyla gösterim
+  saatinde, görselle aynı anda çalar. Sesler konumdan duyulur; dinleyici kendi kafasının yerinde. Menüde
+  "Ses: Açık/Kapalı" (kaydedilir), masaüstünde M. Sunucu ve ölçüm istemcileri (batchmode) sessiz.
+- **Simge** (`Editor/IconMaker.cs`): oyunun kendi kafa karakterlerinden 1024×1024 PNG
+  (`Assets/Art/AppIcon.png`): kırmızı ve mavi kafa kafa kafaya, arkada turuncu geçiş, çarpışmada sarı yıldız.
+  Grafik aygıtıyla bir kez üretilir (`-executeMethod Knockheads.EditorTools.IconMaker.Make`, `-nographics`
+  olmadan); derlemeler onu varsayılan simge yapar, Unity iOS boyutlarını kendisi üretir.
+
+Ölçüm (Küçük Meydan, takım başına 4 zor bot + 2 otomatik istemci, biri 40 ms RTT; 60 sn; otopilot ara sıra zıplar):
+sunucuda 123 zıplama; istemci tahmini düzeltme %3,1 ve %3,8 (önceki ölçümler %4–5), yükseklik düzeltmesi 0
+(istemcideki 7 ve 11 zıplamanın tümü sunucuyla aynı); istisna yok. iOS Simülatöründe: menüde ses düğmesi,
+oyunda ZIPLA düğmesi; basılı tutunca tavuk zıplıyor (gölgesinden ayrılıyor). Simge uygulama paketinde.
+Sesler simülatörde dinlenmedi; telefonda denenecek.
+
 ## Değerlendirme
 
 1. **Sunucu CPU'su sorun değil.** 20 kafa ve 40–50 mermiyle sunucu bir çekirdeğin

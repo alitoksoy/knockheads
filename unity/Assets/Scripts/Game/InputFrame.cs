@@ -12,11 +12,12 @@ namespace Knockheads.Game
         public sbyte MoveX, MoveY;
         public ushort AimAngle; // 0..65535 → 0..360°
         public byte AimPitch;   // derece
-        public byte Flags;      // bit0 ateş, bit1-3 seçili mühimmat (AmmoConfig indeksi; 1 = ağır, eski bayrakla uyumlu)
+        public byte Flags;      // bit0 ateş, bit1-3 seçili mühimmat (AmmoConfig indeksi; 1 = ağır, eski bayrakla uyumlu), bit4 zıpla
 
         public Vector2 Move => new Vector2(MoveX, MoveY) / 127f;
         public bool Fire => (Flags & 1) != 0;
         public int Weapon => (Flags >> 1) & 7;
+        public bool Jump => (Flags & 16) != 0; // KRK-FR-090
 
         public Vector3 Aim
         {
@@ -27,7 +28,7 @@ namespace Knockheads.Game
             }
         }
 
-        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f)
+        public static InputFrame Create(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f, bool jump = false)
         {
             move = Vector2.ClampMagnitude(move, 1f);
             var angle = Mathf.Atan2(aim.z, aim.x);
@@ -38,7 +39,7 @@ namespace Knockheads.Game
                 MoveY = (sbyte)Mathf.RoundToInt(move.y * 127f),
                 AimAngle = (ushort)(Mathf.RoundToInt(angle / (Mathf.PI * 2f) * 65536f) & 0xFFFF),
                 AimPitch = (byte)Mathf.RoundToInt(Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch)),
-                Flags = (byte)((fire ? 1 : 0) | ((Mathf.Clamp(weapon, 0, 7) & 7) << 1)),
+                Flags = (byte)((fire ? 1 : 0) | ((Mathf.Clamp(weapon, 0, 7) & 7) << 1) | (jump ? 16 : 0)),
             };
         }
 
@@ -86,6 +87,34 @@ namespace Knockheads.Game
             var dAlong = Mathf.Clamp(target - along, -step, step);
             var dLateral = Vector3.ClampMagnitude(-lateral, step);
             return dir * dAlong + dLateral;
+        }
+
+        /// <summary>KRK-FR-090: zıplamanın kalkış hızı (yükseklikten).</summary>
+        public static float JumpSpeed => Mathf.Sqrt(2f * -Physics.gravity.y * GameConfig.JumpHeight);
+
+        /// <summary>İki zıplama arası en az fizik adımı.</summary>
+        public static int JumpCooldownSteps => Mathf.Max(1, Mathf.RoundToInt(GameConfig.JumpCooldown / Time.fixedDeltaTime));
+
+        static readonly RaycastHit[] Hits = new RaycastHit[8];
+
+        /// <summary>
+        /// Kafa bir şeyin üstünde mi (zemin, rampa, engel, başka kafa)? Kafadan biraz küçük bir küre merkezden kısa
+        /// mesafe aşağı süpürülür; kendi çarpıştırıcısı ve mermiler sayılmaz. Sunucu ve istemci tahmini aynı denetimi kullanır.
+        /// </summary>
+        public static bool Grounded(Vector3 position, Collider self)
+        {
+            const float probe = 0.45f; // kafa yarıçapı 0,5: yan duvara değen kafa duvarı "zemin" saymasın
+            var n = Physics.SphereCastNonAlloc(position + Vector3.up * 0.1f, probe, Vector3.down, Hits, 0.25f, ~0,
+                QueryTriggerInteraction.Ignore);
+            for (var i = 0; i < n; i++)
+            {
+                var h = Hits[i];
+                if (h.collider == self || h.normal.y < 0.5f) continue;
+                if (h.collider.TryGetComponent<Projectile>(out _)) continue;
+                if (h.distance <= 0f && h.point == Vector3.zero) continue; // başta iç içe olanlar
+                return true;
+            }
+            return false;
         }
 
         public static float GroundFactor(Vector3 position)

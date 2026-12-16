@@ -191,6 +191,12 @@ namespace Knockheads.Net
             var x1 = x + 520f;                        // sağ sütun: karakter
             GUI.Box(new Rect(x - 20, 120, 1040, 500), "");
             GUI.Label(new Rect(x, 130, 480, 40), "Knockheads — prototip", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
+            // GNL-FR-050: ses açık/kapalı (kaydedilir)
+            if (GUI.Button(new Rect(x + 340, 132, 140, 44), SoundFx.Muted ? "Ses: Kapalı" : "Ses: Açık", small))
+            {
+                SoundFx.Muted = !SoundFx.Muted;
+                if (!SoundFx.Muted) SoundFx.Play(SoundFx.Kind.Jump, Camera.main != null ? Camera.main.transform.position : Vector3.zero);
+            }
             GUI.Label(new Rect(x, 210, 100, 50), "Sunucu", label);
             _menuIp = GUI.TextField(new Rect(x + 100, 205, 250, 56), _menuIp, big);
             _menuPort = GUI.TextField(new Rect(x + 360, 205, 120, 56), _menuPort, big);
@@ -219,8 +225,8 @@ namespace Knockheads.Net
             }
             GUI.Label(new Rect(x, 470, 480, 140),
                 (Application.isMobilePlatform
-                    ? "Sol: hareket   Sağ: sürükleyerek bakış ve açı\nATEŞ düğmesi   Seçiciyi kaydır: mühimmat\n"
-                    : "WASD: hareket   Fare: nişan   Sol tık: ateş\nQ / E / 1–4: mühimmat   V: kamera   Esc: çık\n") + _status, label);
+                    ? "Sol: hareket   Sağ: sürükleyerek bakış ve açı\nATEŞ   ZIPLA   Seçiciyi kaydır: mühimmat\n"
+                    : "WASD: hareket   Fare: nişan   Sol tık: ateş   Boşluk: zıpla\nQ / E / 1–4: mühimmat   V: kamera   M: ses   Esc: çık\n") + _status, label);
 
             // Karakter (KRK-FR-070) ve tema (KRK-FR-080): önizleme solda, tema ve rastgele sağda
             GUI.Label(new Rect(x1, 130, 480, 40), "Karakter", new GUIStyle(label) { fontSize = 28, fontStyle = FontStyle.Bold });
@@ -339,7 +345,7 @@ namespace Knockheads.Net
             {
                 Debug.Log(_metrics.Summary());
                 Debug.Log($"[Server] skor: takım0={match.KillsOf(0)} takım1={match.KillsOf(1)}");
-                Debug.Log(Head.InputSummary());
+                Debug.Log(Head.InputSummary() + $" jumps={Head.Jumps}");
                 Debug.Log(HeadSync.BandwidthSummary());
                 Debug.Log($"[Ammo] atış={Head.ShotsFired} şarjörle_engellenen_istek={Head.ShotsBlocked}");
             }

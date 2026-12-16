@@ -29,6 +29,10 @@ tools/oyna.sh
   yumurta olur; yumurta ilk çarpmada (zemin hariç) kırılır, sekmez; kabuk saçılır, sarısı yere ya da çarptığı
   kafaya yayılır. Tema maç içindir: harita gibi, sunucuda başka oyuncu yoksa bağlanan oyuncunun seçimi geçer.
 - Engel ve dış duvarlarda yer tutucu reklam panoları (OYN-FR-090, F2): yalnız görsel, çarpışmayı değiştirmez.
+- Zıplama (KRK-FR-090, KNT-FR-050): dokunmatikte "ZIPLA" düğmesi, klavyede boşluk; yalnız bir şeyin üstündeyken,
+  1,4 m. Engellerin üstüne çıkılabilir, mermiden kaçılabilir.
+- Ses efektleri (GNL-FR-050): atış, çarpma, yumurta, zıplama, hasar; menüde "Ses" düğmesi, masaüstünde M.
+- Uygulama simgesi (GNL-FR-060): `Assets/Art/AppIcon.png`, `IconMaker` ile oyunun karakterlerinden üretilir.
 - İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile
   12 m/sn'ye kadar hızlanır; yön değişince seyir hızına iner, bırakınca yavaşlar (zemin katsayısı sınıra da uygulanır).
 - Dürbün (KNT-FR-040): sağ tık basılıyken kafanın gözünden yakınlaşır (Gelişmiş'te 4×, diğerlerinde 2×); mil

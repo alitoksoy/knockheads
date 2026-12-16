@@ -30,6 +30,7 @@ namespace Knockheads.Game
         float _nextRetarget;
         float _strafeSign;
         float _accuracyNoise;
+        float _nextJump, _jumpUntil; // KRK-FR-090: ara sıra ve takılınca zıplar
 
         public MatchManager Match { get; set; }
 
@@ -73,7 +74,21 @@ namespace Knockheads.Game
 
             var fire = dist < FireRange && (Level == Difficulty.Hard || EasyTrigger());
             var heavy = fire && _self.HeavyLeft > 0 && Random.value < (Level == Difficulty.Easy ? 0.02f : 0.05f);
-            _self.SetInput(move, aim, fire, heavy ? AmmoConfig.Heavy : AmmoConfig.Basic);
+            _self.SetInput(move, aim, fire, heavy ? AmmoConfig.Heavy : AmmoConfig.Basic, 0f, WantsJump());
+        }
+
+        /// <summary>Kısa süre istenir (sunucu yerde gördüğü adımda uygular): rastgele aralıkla ya da engele takılınca.</summary>
+        bool WantsJump()
+        {
+            var now = Time.time;
+            var v = _self.Velocity;
+            var stuck = v.x * v.x + v.z * v.z < 1f;
+            if (now >= _nextJump || stuck && Random.value < 0.02f)
+            {
+                _jumpUntil = now + 0.1f;
+                _nextJump = now + (Level == Difficulty.Easy ? Random.Range(4f, 9f) : Random.Range(2f, 5f));
+            }
+            return now < _jumpUntil;
         }
 
         /// <summary>Kolay: tepki süresi dolduysa 0,5–1 sn'lik seriler, aralarında 1,5–3 sn ara.</summary>

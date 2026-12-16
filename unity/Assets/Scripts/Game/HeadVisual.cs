@@ -17,6 +17,7 @@ namespace Knockheads.Game
         Renderer[] _faceRenderers = new Renderer[0];
         Vector3 _lastPos;
         bool _shown = true, _faceHidden;
+        float _jumpSoundUntil; // başkasının zıplaması: yükselişten bir kez ses (GNL-FR-050)
 
         void Awake()
         {
@@ -30,6 +31,13 @@ namespace Knockheads.Game
             _head.Look.OnValueChanged += OnByteChanged;
             _head.Team.OnValueChanged += OnTeamChanged;
             Theme.Changed += Rebuild;
+            _head.Hp.OnValueChanged += OnHpChanged;
+        }
+
+        /// <summary>Kendi kafan hasar alınca boğuk darbe sesi (GNL-FR-050).</summary>
+        void OnHpChanged(int previous, int current)
+        {
+            if (_head.IsOwner && current < previous) SoundFx.Play(SoundFx.Kind.Hurt, transform.position, 0.7f);
         }
 
         void OnDestroy()
@@ -37,6 +45,7 @@ namespace Knockheads.Game
             _head.Look.OnValueChanged -= OnByteChanged;
             _head.Team.OnValueChanged -= OnTeamChanged;
             Theme.Changed -= Rebuild;
+            _head.Hp.OnValueChanged -= OnHpChanged;
         }
 
         void OnByteChanged(ushort _, ushort __) => Rebuild();
@@ -80,6 +89,17 @@ namespace Knockheads.Game
                 dir = pos - _lastPos;
                 dir.y = 0f;
                 if (dir.sqrMagnitude < 0.0004f) dir = Vector3.zero; // durunca son yönde kal
+            }
+            // başkasının zıplaması: hızlı yükseliş (rampa tırmanışı daha yavaş, yeniden doğma ışınlanması çok hızlı)
+            if (!own && alive && Time.deltaTime > 0f && Time.time >= _jumpSoundUntil)
+            {
+                var vy = (pos.y - _lastPos.y) / Time.deltaTime;
+                if (vy > 4f && vy < 15f)
+                {
+                    SoundFx.Play(SoundFx.Kind.Jump, pos, 0.6f);
+                    GetComponentInChildren<FaceAnimator>()?.Flap();
+                    _jumpSoundUntil = Time.time + 0.6f;
+                }
             }
             _lastPos = pos;
 

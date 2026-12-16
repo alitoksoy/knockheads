@@ -12,6 +12,7 @@ namespace Knockheads.Game
     /// <item>Mühimmat seçici: sağa sola kaydırınca sıradaki tür; yandaki halkaya dokununca o tür.</item>
     /// <item>Kamera düğmesi: takip / yukarıdan görünüm.</item>
     /// <item>Dürbün düğmesi: dokununca odaklı nişan açılır / kapanır (KNT-FR-040).</item>
+    /// <item>Zıplama düğmesi: dokununca zıplar, basılı tutulursa her yere değişte yeniden (KNT-FR-050).</item>
     /// <item>Sağ kısmın geri kalanı: sürükleyerek bakış yönü (yatay) ve atış açısı (dikey).</item>
     /// </list>
     /// Konumlar gösterge koordinatlarındadır (ekran yüksekliği 720 kabul edilir, sol üst köşe 0,0).
@@ -31,21 +32,24 @@ namespace Knockheads.Game
         // çıktılar
         public static Vector2 Move { get; private set; }
         public static bool FireHeld { get; private set; }
+        public static bool JumpHeld { get; private set; }
         public static bool JoystickActive { get; private set; }
         public static Vector2 JoystickOrigin { get; private set; }
         public static Vector2 JoystickKnob { get; private set; }
         static float _yaw, _pitch;
         static int _cycle, _select = -1;
-        static bool _toggleCamera, _toggleScope;
+        static bool _toggleCamera, _toggleScope, _jumpPressed;
 
         // ClientHud'un bildirdiği yerler (gösterge koordinatı)
         public static Vector2 FireCenter;
         public static float FireRadius;
         public static Rect CameraButton, ScopeButton, SelectorArea;
+        public static Vector2 JumpCenter;
+        public static float JumpRadius;
         public static readonly List<(Rect rect, int weapon)> SelectorTargets = new();
         public static float GuiWidth = 1280f;
 
-        enum Role { None, Joystick, Fire, Look, Selector, Camera, Scope }
+        enum Role { None, Joystick, Fire, Look, Selector, Camera, Scope, Jump }
 
         struct Finger
         {
@@ -63,6 +67,7 @@ namespace Knockheads.Game
         public static int ConsumeSelect() { var v = _select; _select = -1; return v; }
         public static bool ConsumeCameraToggle() { var v = _toggleCamera; _toggleCamera = false; return v; }
         public static bool ConsumeScopeToggle() { var v = _toggleScope; _toggleScope = false; return v; }
+        public static bool ConsumeJump() { var v = _jumpPressed; _jumpPressed = false; return v; }
 
         void Awake() => Input.simulateMouseWithTouches = false; // dokunuş fare tıkı sayılmasın (ateş yalnız düğmeden)
 
@@ -85,6 +90,7 @@ namespace Knockheads.Game
             var move = Vector2.zero;
             var fire = false;
             var joy = false;
+            var jump = false;
             foreach (var f in _fingers.Values)
             {
                 if (f.Role == Role.Joystick)
@@ -97,9 +103,11 @@ namespace Knockheads.Game
                     JoystickKnob = f.Start + d;
                 }
                 else if (f.Role == Role.Fire) fire = true;
+                else if (f.Role == Role.Jump) jump = true;
             }
             Move = move;
             FireHeld = fire;
+            JumpHeld = jump;
             JoystickActive = joy;
         }
 
@@ -113,6 +121,7 @@ namespace Knockheads.Game
                     _fingers[id] = new Finger { Role = RoleAt(p), Start = p, Last = p };
                     if (_fingers[id].Role == Role.Camera) _toggleCamera = true;
                     if (_fingers[id].Role == Role.Scope) _toggleScope = true;
+                    if (_fingers[id].Role == Role.Jump) _jumpPressed = true;
                     break;
 
                 case TouchPhase.Moved:
@@ -156,6 +165,7 @@ namespace Knockheads.Game
             if (CameraButton.Contains(p)) return Role.Camera;
             if (ScopeButton.Contains(p)) return Role.Scope;
             if (SelectorArea.Contains(p)) return Role.Selector;
+            if (JumpRadius > 0f && (p - JumpCenter).sqrMagnitude <= JumpRadius * JumpRadius) return Role.Jump;
             if (FireRadius > 0f && (p - FireCenter).sqrMagnitude <= FireRadius * FireRadius) return Role.Fire;
             if (p.x < GuiWidth * 0.45f) return Role.Joystick;
             return Role.Look;

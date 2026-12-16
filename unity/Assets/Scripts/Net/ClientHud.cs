@@ -230,6 +230,17 @@ namespace Knockheads.Net
             Fill(new Rect(scope.x - 1f, scope.y - 14f, 2f, 28f), new Color(1f, 1f, 1f, 0.8f));
             GUI.Label(new Rect(scope.x - scopeR, scope.y + scopeR - 2f, scopeR * 2, 20f), Scope.Active ? $"{Scope.Zoom:0}×" : "dürbün", _smallCenter);
 
+            // zıplama düğmesi: mühimmat seçicinin solunda, sağ başparmağın erişiminde (KNT-FR-050)
+            var jump = new Vector2(w - 300f, 600f);
+            const float jumpR = 40f;
+            TouchControls.JumpCenter = new Vector2(jump.x + _insetLeft, jump.y);
+            TouchControls.JumpRadius = jumpR + 10f;
+            var jumping = TouchControls.JumpHeld;
+            Disc(jump, jumpR, jumping ? new Color(0.3f, 0.75f, 1f, 0.85f) : new Color(0f, 0f, 0f, 0.45f));
+            Ring(jump, jumpR - 3f, 3f, 1, 1, new Color(1f, 1f, 1f, 0.7f), 0f);
+            GUI.Label(new Rect(jump.x - jumpR, jump.y - 22f, jumpR * 2, 24f), "▲", _smallCenterDark);
+            GUI.Label(new Rect(jump.x - jumpR, jump.y - 2f, jumpR * 2, 24f), "ZIPLA", _smallCenterDark);
+
             // kamera düğmesi: sağ üst
             var cam = new Rect(w - 130f, 16f, 114f, 36f);
             TouchControls.CameraButton = Outer(cam);

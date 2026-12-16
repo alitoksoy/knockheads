@@ -102,6 +102,7 @@ namespace Knockheads.EditorTools
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.productName = "Knockheads";
+            ApplyIcon();
             // Geliştirme Mac'i Intel (x86_64); varsayılan Apple Silicon derlemesi burada çalışmaz.
             UnityEditor.OSXStandalone.UserBuildSettings.architecture = UnityEditor.Build.OSArchitecture.x64;
 
@@ -130,6 +131,7 @@ namespace Knockheads.EditorTools
             var teamIdx = System.Array.IndexOf(args, "-team");
 
             PlayerSettings.productName = "Knockheads";
+            ApplyIcon();
             PlayerSettings.SetApplicationIdentifier(UnityEditor.Build.NamedBuildTarget.iOS, "com.alitoksoy.knockheads");
             PlayerSettings.bundleVersion = "0.1";
             PlayerSettings.iOS.buildNumber = "1";
@@ -213,6 +215,15 @@ namespace Knockheads.EditorTools
         }
 
         /// <summary>Yalnız NetworkObject: konum HeadSync ile, mermiler olaylarla senkronlanır (TAK-003).</summary>
+        /// <summary>GNL-FR-060: IconMaker'ın ürettiği simge varsa tüm platformlarda varsayılan simge olur
+        /// (Unity gereken boyutları kendisi üretir).</summary>
+        static void ApplyIcon()
+        {
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconMaker.IconPath);
+            if (icon == null) { Debug.LogWarning($"[Simge] {IconMaker.IconPath} yok, varsayılan Unity simgesi kalır"); return; }
+            PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        }
+
         static void AddNetworking(GameObject go) => go.AddComponent<NetworkObject>();
 
         // --- arena ---

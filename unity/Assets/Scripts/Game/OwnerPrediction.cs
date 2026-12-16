@@ -30,6 +30,9 @@ namespace Knockheads.Game
         Vector3 _pos, _vel, _visualOffset;
         readonly InputFrame[] _inputs = new InputFrame[History];
         readonly Vector3[] _predicted = new Vector3[History];
+        readonly int[] _cooldownAt = new int[History]; // zıplama bekleme sayacı, adımdan sonra (yeniden oynatma için)
+        int _jumpCooldown;
+        int _jumpLatch; // kısa dokunuş/tuş: zıplama birkaç adım istenir, sunucu yerde gördüğü ilk adımda uygular
         readonly float[] _sentAt = new float[History];
         readonly Collider[] _overlaps = new Collider[16];
 
@@ -61,7 +64,9 @@ namespace Knockheads.Game
         float _nextRetarget, _strafeSign = 1f;
 
         // ölçümler
-        static int _inputsSent, _states, _corrections, _bigErrors, _bigCorrLogged;
+        static int _inputsSent, _states, _corrections, _bigErrors, _bigCorrLogged, _heightCorrections;
+        public static int LocalJumps { get; private set; }
+        const float HeightThreshold = 0.3f; // m; yükseklik tahmini bunun üstünde saparsa da uzlaştırılır
         static double _errSum, _ackSum, _corrSum;
         static float _errMax, _ackMax;
         static readonly List<float> Errors = new();
@@ -75,7 +80,7 @@ namespace Knockheads.Game
                    $"inputs={_inputsSent} states={_states} ack_ms_avg={_ackSum / _states * 1000:0} ack_ms_max={_ackMax * 1000:0} " +
                    $"err_m_avg={_errSum / _states:0.000} err_m_p95={p95:0.000} err_m_max={_errMax:0.00} " +
                    $"corrections={_corrections} ({100.0 * _corrections / _states:0.0}%) corr_m_avg={(_corrections > 0 ? _corrSum / _corrections : 0):0.00} " +
-                   $"over_1m={_bigErrors}";
+                   $"over_1m={_bigErrors} height_corrections={_heightCorrections} jumps={LocalJumps}";
         }
 
         void Awake()
@@ -90,6 +95,7 @@ namespace Knockheads.Game
             if (!_head.IsSpawned || !_head.Alive.Value) { _active = false; return; }
             if (!_active) return; // ilk sunucu durumunu bekle
 
+            if (!Human && Random.value < 0.01f) _jumpLatch = JumpLatchSteps; // otopilot ara sıra zıplar
             var input = Human ? ReadHuman() : AutoPilot();
             _seq++;
             var i = (int)(_seq % History);
@@ -98,9 +104,22 @@ namespace Knockheads.Game
             _head.SubmitInputsRpc(_seq, input, _inputs[(int)((_seq - 1) % History)], _inputs[(int)((_seq - 2) % History)]);
             _inputsSent++;
 
-            Step(ref _pos, ref _vel, input);
+            if (Step(ref _pos, ref _vel, ref _jumpCooldown, input))
+            {
+                _jumpLatch = 0;
+                LocalJumps++;
+                SoundFx.Play(SoundFx.Kind.Jump, _pos, 0.8f);
+                GetComponentInChildren<FaceAnimator>()?.Flap();
+            }
+            else if (_jumpLatch > 0) _jumpLatch--;
             _predicted[i] = _pos;
+            _cooldownAt[i] = _jumpCooldown;
         }
+
+        const int JumpLatchSteps = 6;
+
+        /// <summary>Zıplama isteği: boşluk tuşu ya da dokunmatik zıplama düğmesi (KNT-FR-050).</summary>
+        bool JumpWanted => _jumpLatch > 0 || Input.GetKey(KeyCode.Space) || TouchControls.JumpHeld;
 
         void Update()
         {
@@ -125,7 +144,13 @@ namespace Knockheads.Game
             if (Human && !TouchControls.Enabled && CameraFollow.Current == CameraFollow.Mode.TopDown)
                 Pitch = Mathf.Clamp(Pitch + Input.mouseScrollDelta.y * 5f, 0f, GameConfig.MaxAimPitch);
 
-            if (Human) { UpdateWeaponSelection(); Scope.UpdateInput(); }
+            if (Human)
+            {
+                UpdateWeaponSelection();
+                Scope.UpdateInput();
+                if (Input.GetKeyDown(KeyCode.Space) || TouchControls.ConsumeJump()) _jumpLatch = JumpLatchSteps;
+                if (Input.GetKeyDown(KeyCode.M)) SoundFx.Muted = !SoundFx.Muted;
+            }
 
             if (!_active) return;
             _visualOffset *= Mathf.Exp(-Time.deltaTime / SmoothTime);
@@ -142,6 +167,7 @@ namespace Knockheads.Game
                 _vel = velocity;
                 _visualOffset = Vector3.zero;
                 _resyncSeq = _seq;
+                _jumpCooldown = 0;
                 _active = true;
                 return;
             }
@@ -169,22 +195,25 @@ namespace Knockheads.Game
             if (error > 1f) _bigErrors++;
             Errors.Add(error);
 
-            // Yükseklik tahmin edilmez (rampa, sekme): sunucunun son bildirdiği yükseklik kullanılır
-            _pos.y = position.y;
-
-            if (error <= CorrectThreshold) return;
+            // Yükseklik de tahmin edilir (zıplama, KRK-FR-090); sapması ayrı sayılır, yatay ölçümü etkilemez
+            var heightError = Mathf.Abs(predicted.y - position.y);
+            if (error <= CorrectThreshold && heightError <= HeightThreshold) return;
 
             // Uzlaştırma: sunucu durumundan sonraki girdileri yeniden oynat
             var before = _pos;
             var p = position;
-            p.y = _pos.y;
             var v = velocity;
+            var cd = _cooldownAt[i];
             for (var s = seq + 1; s <= _seq; s++)
             {
-                Step(ref p, ref v, _inputs[(int)(s % History)]);
-                _predicted[(int)(s % History)] = p;
+                var k = (int)(s % History);
+                Step(ref p, ref v, ref cd, _inputs[k]);
+                _predicted[k] = p;
+                _cooldownAt[k] = cd;
             }
-            _corrections++;
+            _jumpCooldown = cd;
+            if (error <= CorrectThreshold) _heightCorrections++;
+            else _corrections++;
             var jump = Vector2.Distance(new Vector2(before.x, before.z), new Vector2(p.x, p.z));
             _corrSum += jump;
             if (jump > 2f && _bigCorrLogged++ < 8)
@@ -195,15 +224,32 @@ namespace Knockheads.Game
             _vel = v;
         }
 
-        /// <summary>Sunucudaki adımın karşılığı: ivme, sönüm, konum, sabit engellerle çarpışma.</summary>
-        void Step(ref Vector3 p, ref Vector3 v, InputFrame input)
+        /// <summary>Sunucudaki adımın karşılığı: zıplama, ivme, yerçekimi, sönüm, konum, sabit engellerle ve zeminle
+        /// çarpışma. Zıpladıysa true.</summary>
+        bool Step(ref Vector3 p, ref Vector3 v, ref int jumpCooldown, InputFrame input)
         {
             var dt = Time.fixedDeltaTime;
+            var jumped = false;
+            if (jumpCooldown > 0) jumpCooldown--;
+            else if (input.Jump && v.y < 1f && Movement.Grounded(p, _collider))
+            {
+                v.y = Movement.JumpSpeed;
+                jumpCooldown = Movement.JumpCooldownSteps;
+                jumped = true;
+            }
             v += Movement.VelocityChange(v, input.Move, Movement.GroundFactor(p), dt);
-            v.y = 0f;
+            v.y += Physics.gravity.y * dt;
             v *= Mathf.Max(0f, 1f - _damping * dt);
             p += v * dt;
             ResolveStatic(ref p, ref v);
+            // zemin (bölgeler ResolveStatic'te sayılmaz): üst yüzey y = 0
+            var r = _collider.radius;
+            if (p.y < r)
+            {
+                p.y = r;
+                if (v.y < 0f) v.y = -v.y > BounceThreshold ? -v.y * Bounciness : 0f;
+            }
+            return jumped;
         }
 
         void ResolveStatic(ref Vector3 p, ref Vector3 v)
@@ -286,7 +332,7 @@ namespace Knockheads.Game
                     move = new Vector2(w.x, w.z);
                 }
                 AimDirection = yawQ * Vector3.forward;
-                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, TouchControls.FireHeld, SelectedWeapon, Pitch);
+                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, TouchControls.FireHeld, SelectedWeapon, Pitch, JumpWanted);
             }
 
             if (CameraFollow.Current == CameraFollow.Mode.Chase || Scope.Active)
@@ -296,7 +342,7 @@ namespace Knockheads.Game
                 var world = yaw * new Vector3(move.x, 0f, move.y);
                 move = new Vector2(world.x, world.z);
                 AimDirection = yaw * Vector3.forward;
-                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, FirePressed, SelectedWeapon, Pitch);
+                return InputFrame.Create(move * Scope.MoveFactor, AimDirection, FirePressed, SelectedWeapon, Pitch, JumpWanted);
             }
 
             var cam = Camera.main;
@@ -312,7 +358,7 @@ namespace Knockheads.Game
                 }
             }
 
-            return InputFrame.Create(move, AimDirection, FirePressed, SelectedWeapon, Pitch);
+            return InputFrame.Create(move, AimDirection, FirePressed, SelectedWeapon, Pitch, JumpWanted);
         }
 
         /// <summary>İnsan yerine: en yakın rakibe yaklaş, yakında yan yan dolaş, nişan al ve ateş et.</summary>
@@ -331,7 +377,7 @@ namespace Knockheads.Game
                 _nextRetarget = Time.time + 0.5f;
                 if (Random.value < 0.15f) _strafeSign = -_strafeSign;
             }
-            if (_target == null) return InputFrame.Create(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic);
+            if (_target == null) return InputFrame.Create(Vector2.zero, Vector3.forward, false, AmmoConfig.Basic, 0f, _jumpLatch > 0);
 
             var to = _target.transform.position - _pos;
             to.y = 0f;
@@ -340,7 +386,7 @@ namespace Knockheads.Game
             var side = Vector3.Cross(Vector3.up, dir) * _strafeSign;
             var moveWorld = dist > 9f ? dir + side * 0.3f : side - dir * 0.2f;
             AimDirection = dir;
-            return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, SelectedWeapon);
+            return InputFrame.Create(new Vector2(moveWorld.x, moveWorld.z), dir, dist < 18f, SelectedWeapon, 0f, _jumpLatch > 0);
         }
     }
 }

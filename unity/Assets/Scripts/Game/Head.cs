@@ -38,7 +38,11 @@ namespace Knockheads.Game
         [SerializeField] Projectile projectilePrefab;
 
         Rigidbody _rb;
+        Collider _collider;
         Vector2 _move;
+        bool _jump;
+        int _jumpCooldown; // fizik adımı (KRK-FR-090)
+        public static int Jumps { get; private set; }
         Vector3 _aim = Vector3.forward;
         float _pitch;
         bool _fire;
@@ -61,6 +65,7 @@ namespace Knockheads.Game
         void Awake()
         {
             _rb = GetComponent<Rigidbody>();
+            _collider = GetComponent<Collider>();
         }
 
         public override void OnNetworkSpawn()
@@ -86,8 +91,9 @@ namespace Knockheads.Game
         void ApplyTeamColor(byte _, byte team) =>
             GetComponent<Renderer>().material.color = GameConfig.TeamColors[team % GameConfig.TeamColors.Length];
 
-        public void SetInput(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f)
+        public void SetInput(Vector2 move, Vector3 aim, bool fire, int weapon, float pitchDeg = 0f, bool jump = false)
         {
+            _jump = jump;
             _pitch = Mathf.Clamp(pitchDeg, 0f, GameConfig.MaxAimPitch);
             _move = Vector2.ClampMagnitude(move, 1f);
             if (aim.sqrMagnitude > 0.0001f) _aim = aim.normalized;
@@ -201,7 +207,7 @@ namespace Knockheads.Game
                 if (_inputQueue.Count == 0) _buffering = true;
             }
 
-            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Weapon, _lastInput.AimPitch);
+            SetInput(_lastInput.Move, _lastInput.Aim, _lastInput.Fire, _lastInput.Weapon, _lastInput.AimPitch, _lastInput.Jump);
         }
 
         void FixedUpdate()
@@ -209,6 +215,17 @@ namespace Knockheads.Game
             if (!IsServer || !IsSpawned) return;
             if (!IsOwnedByServer) ServerPlayerStep();
             if (!Alive.Value) return;
+
+            // KRK-FR-090: yalnız bir şeyin üstündeyken; istemci tahmini aynı kuralı uygular (OwnerPrediction.Step)
+            if (_jumpCooldown > 0) _jumpCooldown--;
+            else if (_jump && _rb.linearVelocity.y < 1f && Movement.Grounded(_rb.position, _collider))
+            {
+                var v = _rb.linearVelocity;
+                v.y = Movement.JumpSpeed;
+                _rb.linearVelocity = v;
+                _jumpCooldown = Movement.JumpCooldownSteps;
+                Jumps++;
+            }
 
             var delta = Movement.VelocityChange(_rb.linearVelocity, _move, Movement.GroundFactor(transform.position), Time.fixedDeltaTime);
             if (delta != Vector3.zero) _rb.AddForce(delta, ForceMode.VelocityChange);

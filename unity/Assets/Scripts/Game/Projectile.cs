@@ -75,7 +75,7 @@ namespace Knockheads.Game
         bool _hasHit;
 
         // istemci zaman çizgisi
-        bool _started;
+        bool _started, _serverEnded;
         double _startTime, _endTime = double.MaxValue;
         Vector3 _startPos, _startVel;
         readonly List<(double t, Vector3 p, Vector3 v, byte kind, byte seq)> _pending = new();
@@ -137,7 +137,40 @@ namespace Knockheads.Game
             _pending.Insert(i, (time, position, velocity, kind, seq));
         }
 
-        public void QueueEnd(double time) => _endTime = System.Math.Min(_endTime, time);
+        public void QueueEnd(double time)
+        {
+            if (time < _endTime) _serverEnded = true; // çarpmayla bitti (ömür dolması olay göndermez)
+            _endTime = System.Math.Min(_endTime, time);
+        }
+
+        /// <summary>İstemci: sunucunun bildirdiği çarpmanın sesi (GNL-FR-050).</summary>
+        void ImpactSound(byte kind, Vector3 at, float speed)
+        {
+            var volume = Mathf.Clamp(0.35f + speed / 25f, 0.35f, 1f);
+            var pitch = _ammo == AmmoConfig.Heavy ? 0.8f : 1f;
+            switch (kind)
+            {
+                case KindHead: SoundFx.Play(SoundFx.Kind.HitHead, at, volume, pitch); break;
+                case KindObstacle: SoundFx.Play(SoundFx.Kind.HitWall, at, volume, pitch); break;
+                case KindProjectile: SoundFx.Play(SoundFx.Kind.HitProjectile, at, volume, pitch); break;
+            }
+        }
+
+        /// <summary>İstemci: sunucuda çarpmayla biten merminin sesi; çarptığı yer olay türünü taşımaz, yakındaki kafaya bakılır.</summary>
+        void EndSound()
+        {
+            var at = _rb.position;
+            var nearHead = false;
+            foreach (var h in Head.All)
+                if (h != null && h.Alive.Value && h != _shooter && (h.transform.position - at).sqrMagnitude < 1.3f * 1.3f) { nearHead = true; break; }
+            if (_egg != null)
+            {
+                SoundFx.Play(SoundFx.Kind.EggCrack, at, 0.9f);
+                if (nearHead) SoundFx.Play(SoundFx.Kind.HitHead, at, 0.45f, 1.2f);
+                return;
+            }
+            ImpactSound(nearHead ? KindHead : KindObstacle, at, _rb.linearVelocity.magnitude);
+        }
 
         void FixedUpdate()
         {
@@ -162,6 +195,10 @@ namespace Knockheads.Game
                 SetVisible(true);
                 _started = true;
                 if (_shooter != null) _shooter.GetComponentInChildren<FaceAnimator>()?.Flap();
+                // GNL-FR-050: atış sesi, görselle aynı anda (gösterim saati)
+                var shotKind = _egg != null ? SoundFx.Kind.EggShot
+                    : _ammo == AmmoConfig.Heavy ? SoundFx.Kind.HeavyShot : SoundFx.Kind.Shot;
+                SoundFx.Play(shotKind, p, _shooter != null && _shooter.IsOwner ? 0.9f : 0.75f);
             }
 
             while (_pending.Count > 0 && _pending[0].t <= now)
@@ -195,6 +232,7 @@ namespace Knockheads.Game
                 }
                 _lastSeq = c.seq;
                 _clientContactsSinceCorrection = 0;
+                ImpactSound(c.kind, p, c.v.magnitude);
                 _rb.position = p;
                 _rb.linearVelocity = v;
             }
@@ -256,6 +294,9 @@ namespace Knockheads.Game
         {
             if (!_authoritative)
             {
+                // zemine sert düşüş: hafif "tok" (zemin teması istemcide yerel hesaplanır)
+                if (_started && collision.collider.TryGetComponent<GroundZone>(out _) && Mathf.Abs(collision.relativeVelocity.y) > 4f)
+                    SoundFx.Play(SoundFx.Kind.HitWall, _rb.position, 0.3f, 0.75f);
                 if (collision.collider.TryGetComponent<Projectile>(out _)) { _clientProjectileContacts++; _clientContactsSinceCorrection++; }
                 else if (!collision.collider.TryGetComponent<GroundZone>(out _)) { _clientObstacleContacts++; _clientContactsSinceCorrection++; }
                 return;
@@ -310,6 +351,7 @@ namespace Knockheads.Game
 
         public void Remove()
         {
+            if (!_authoritative && _started && _serverEnded) EndSound();
             if (!_authoritative && _started && _egg != null) EggSplat.Spawn(_rb.position, _rb.linearVelocity, _shell);
             if (Active.TryGetValue(_id, out var p) && p == this) Active.Remove(_id);
             Destroy(gameObject);

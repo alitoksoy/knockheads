@@ -4,7 +4,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YGD v0.12 (ses GNL-FR-050, simge GNL-FR-060, zıplama KRK-FR-090 ve KNT-FR-050; AK-022…023 açık), YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında, github.com/alitoksoy/knockheads (private) ile eşit; push yalnız kullanıcı isteyince.
   TAK-003 prototipi, TAK-012, tahmin + uzlaştırma, grafik istemci (`tools/oyna.sh`), şarjör ve 4 mühimmat,
   kaydırmalı seçici, dokunmatik kontroller (iPhone'da çalışıyor), 3 harita, hızlanma, dürbün.
@@ -13,6 +13,11 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 - Ölçüm sonuçları ve yeniden çalıştırma: `docs/prototip-tak003.md`.
 
 ## Açık işler (öneri sırası)
+
+-4. **Zıplama, ses, simge (16.12.2026, prototipte):** ZIPLA düğmesi / boşluk (1,4 m, 0,3 sn), kodla üretilen
+   ses efektleri ve ses aç/kapa, oyunun kafalarından üretilen uygulama simgesi. Sesler telefonda dinlenmedi;
+   kullanıcının denemesi bekleniyor. Değerler AK-022'de, kalıcı ses ve simge tasarımı AK-023'te. YTD'ye işlenmedi
+   (girdi bayrağı bit4, istemci yükseklik tahmini).
 
 -3. **Yüz, tavuk teması, reklam panoları (16.12.2026, prototipte):** bağlantı ekranında göz/burun/ağız/aksesuar
    seçimi ve önizleme; "Tavuk" teması (yumurta ilk çarpmada kırılır, kabuk/sarı saçılır); duvar ve engellerde yer
