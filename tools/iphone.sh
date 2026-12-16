@@ -20,8 +20,8 @@ if [ "$1" != "-skipUnity" ]; then
     || { echo "Unity derlemesi başarısız: $OUT/unity.log"; exit 1; }
 fi
 
-# Kabloyla bağlı ilk iPhone
-UDID="$(xcrun devicectl list devices 2>/dev/null | grep iPhone | grep connected | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)"
+# Bağlı (kablo ya da aynı ağda eşlenmiş) ilk iPhone
+UDID="$(xcrun devicectl list devices 2>/dev/null | grep iPhone | grep -E 'connected|available' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -1)"
 [ -n "$UDID" ] || { echo "Bağlı iPhone bulunamadı (kablo, kilit, Geliştirici Modu?)"; exit 1; }
 HWUDID="$(xcrun devicectl device info details --device "$UDID" 2>/dev/null | awk '/ udid:/ {print $3; exit}')"
 
