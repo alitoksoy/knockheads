@@ -4,7 +4,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 ## Durum
 
-- Belgeler: YGD v0.16 (çevre teması OYN-FR-100; AK-024 açık), YGD v0.15 (Freesound CC0 kayıtlı sesler; AK-023 kısmen kapalı), YGD v0.14 (ses geri bildirimi: elenmede tavuk çığlığı, esprili zıplama, atışta silah sesi denemesi; AK-023 güncel), YGD v0.13 (sesler ayrıştı, can kaybında tavuk gıdaklaması, basılı tutunca yükselen zıplama; AK-022…023 güncel), YGD v0.12 (ses GNL-FR-050, simge GNL-FR-060, zıplama KRK-FR-090 ve KNT-FR-050; AK-022…023 açık), YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
+- Belgeler: YGD v0.17 (kalıcı çevre modelleri Kenney CC0; AK-024 kısmen kapalı), YGD v0.16 (çevre teması OYN-FR-100), YGD v0.15 (Freesound CC0 kayıtlı sesler; AK-023 kısmen kapalı), YGD v0.14 (ses geri bildirimi: elenmede tavuk çığlığı, esprili zıplama, atışta silah sesi denemesi; AK-023 güncel), YGD v0.13 (sesler ayrıştı, can kaybında tavuk gıdaklaması, basılı tutunca yükselen zıplama; AK-022…023 güncel), YGD v0.12 (ses GNL-FR-050, simge GNL-FR-060, zıplama KRK-FR-090 ve KNT-FR-050; AK-022…023 açık), YGD v0.11 (yüz KRK-FR-070, tavuk teması KRK-FR-080 ve FZK-FR-080, reklam panoları OYN-FR-090; AK-019…021 açık), YGD v0.10 (haritalar OYN-FR-060…080, hızlanma KRK-FR-060, dürbün KNT-FR-040; AK-016…018 açık), YTD v0.8 (TAK-003 ve TAK-012 kısmen kapalı; ADR-008 'Kendi kafası' ölçümle güncel), YGD v0.8 (AK-004 kısmen kapalı, GNL-NFR-070 eklendi).
 - Oyun deposu: `main` dalında, github.com/alitoksoy/knockheads (private) ile eşit; push yalnız kullanıcı isteyince.
   TAK-003 prototipi, TAK-012, tahmin + uzlaştırma, grafik istemci (`tools/oyna.sh`), şarjör ve 4 mühimmat,
   kaydırmalı seçici, dokunmatik kontroller (iPhone'da çalışıyor), 3 harita, hızlanma, dürbün.
@@ -16,7 +16,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 -8. **Çevre teması (YGD v0.16, prototipte):** Scenery.cs engel ve duvarları temel şekillerle süsler (şehir/köy/çiftlik,
    MapDef.Scenery); çarpışma kutusu aynı, çatılar 0,35 m sığ. Pano yazısı artık derinlik sınıyor (Resources/Shaders/
-   TextDepth; proje yerleşik çizim hattında, URP varlığı yok). Kalıcı modeller AK-024 (öneri: Kenney CC0). Telefonda
+   TextDepth; proje yerleşik çizim hattında, URP varlığı yok). Kalıcı modeller: Kenney CC0 paketleri (YGD v0.17, AK-024 kısmen kapalı; aday paketler AK-024'te, indirme kullanıcı onayıyla). Telefonda
    başarım denenmeli (büyük haritada çok parça; statik birleştirme açık).
 -7. **Kayıtlı sesler (YGD v0.15):** elenme, vuruluş (3 çeşit) ve zıplama Freesound CC0 kayıtları
    (`unity/Assets/Resources/Sounds`, kaynaklar KAYNAKLAR.md); diğerleri kodla. Atış sesi kararı açık (silah sesi önerildi).
