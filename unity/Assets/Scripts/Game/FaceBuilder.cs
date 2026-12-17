@@ -247,7 +247,7 @@ namespace Knockheads.Game
 
         public static Material Mat(Color color)
         {
-            if (Mats.TryGetValue(color, out var m)) return m;
+            if (Mats.TryGetValue(color, out var m) && m != null) return m; // sahne değişiminde silinmiş olabilir
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             m = new Material(shader) { color = color };
             Mats[color] = m;

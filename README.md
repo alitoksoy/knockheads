@@ -35,6 +35,9 @@ tools/oyna.sh
 - Ses efektleri (GNL-FR-050): atış (silah "bang", ilk deneme), vurulma (bonk), zıplama (kaydırmalı düdük), vuruluş
   (kısa gıdak), elenme (tavuk çığlığı), yumurta;
   menüde "Ses" düğmesi, masaüstünde M. Dinlemek için WAV: `-executeMethod Knockheads.EditorTools.SoundExport.Export [-out klasör]`.
+- Çevre teması (OYN-FR-100): Küçük Meydan şehir (bina, konteyner, beton blok), Orta Vadi köy (ev, taş duvar, odun
+  yığını), Büyük Ova çiftlik (ahır, saman, sandık); yalnız görünüş, çarpışma kutuları aynı. Resimler:
+  `-executeMethod Knockheads.EditorTools.ScenePreview.Capture [-out klasör]` (grafikli).
 - Uygulama simgesi (GNL-FR-060): `Assets/Art/AppIcon.png`, `IconMaker` ile oyunun karakterlerinden üretilir.
 - İleri tutunca hızlanma (KRK-FR-060): seyir hızı 7 m/sn'ye ulaşınca aynı yönde basılı tuttukça 3 m/sn² ile
   12 m/sn'ye kadar hızlanır; yön değişince seyir hızına iner, bırakınca yavaşlar (zemin katsayısı sınıra da uygulanır).

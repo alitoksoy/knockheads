@@ -43,11 +43,16 @@ namespace Knockheads.Game
                 go.layer = Projectile.Layers.Ground; // istemci mermileri yalnız bu katmana çarpar
             }
 
+            // Çevre teması (OYN-FR-100): yalnız grafikli istemcide; çarpışma ve yerleşim aynı kalır
+            var dress = SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;
+            if (dress) Scenery.Begin(_root);
+            var sceneryRng = new System.Random(map.Seed + 2); // görünüş seçimi yerleşimi değiştirmesin
+
             // Dış duvarlar (OYN-FR-010)
-            Box("Wall_N", new Vector3(0, 1.5f, half + 0.5f), new Vector3(map.Size + 2, 3, 1), wallMaterial);
-            Box("Wall_S", new Vector3(0, 1.5f, -half - 0.5f), new Vector3(map.Size + 2, 3, 1), wallMaterial);
-            Box("Wall_E", new Vector3(half + 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), wallMaterial);
-            Box("Wall_W", new Vector3(-half - 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), wallMaterial);
+            Wall("Wall_N", new Vector3(0, 1.5f, half + 0.5f), new Vector3(map.Size + 2, 3, 1), Vector3.back, map, dress);
+            Wall("Wall_S", new Vector3(0, 1.5f, -half - 0.5f), new Vector3(map.Size + 2, 3, 1), Vector3.forward, map, dress);
+            Wall("Wall_E", new Vector3(half + 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), Vector3.left, map, dress);
+            Wall("Wall_W", new Vector3(-half - 0.5f, 1.5f, 0), new Vector3(1, 3, map.Size), Vector3.right, map, dress);
             // Görünmez üst sınır: zıplayan kafa (KRK-FR-090) engelden duvarı aşamasın; mermiler geçer
             Projectile.Layers.ConfigureBarrier();
             Barrier(new Vector3(0, 8f, half + 0.5f), new Vector3(map.Size + 2, 10, 1));
@@ -67,6 +72,7 @@ namespace Knockheads.Game
                 if (Mathf.Abs(Mathf.Abs(pos.z) - (half - 6f)) < spawnClear && Mathf.Abs(pos.x) < spawnClear) continue;
                 var obstacle = Box($"Obstacle_{placed}", pos, size, obstacleMaterial);
                 // reklam panosu (OYN-FR-090): geniş ve yüksek engellerin bir kısmında, rastgele bir yüzde
+                Vector3? adSide = null; // panolu yüze pencere ve kapı konmaz
                 if (size.y > 1.8f && Mathf.Max(size.x, size.z) > 3f && adRng.Next(3) == 0)
                 {
                     var alongX = size.x >= size.z;
@@ -75,7 +81,9 @@ namespace Knockheads.Game
                     var width = (alongX ? size.x : size.z) * 0.8f;
                     var face = pos + Vector3.Scale(normal, size * 0.5f);
                     Billboard(face, normal, new Vector2(width, Mathf.Min(1.2f, size.y * 0.5f)), size.y * 0.55f, placed);
+                    adSide = normal;
                 }
+                if (dress) Scenery.DressObstacle(obstacle, pos, size, map.Scenery, sceneryRng, adSide);
                 placed++;
             }
             for (var i = 0; i < map.Ramps; i++)
@@ -96,9 +104,16 @@ namespace Knockheads.Game
                 Billboard(new Vector3(-half, 0, d), Vector3.right, new Vector2(7f, 1.8f), 1.5f, n++);
             }
 
-            Debug.Log($"[Harita] {map.Name} ({map.Size:0}×{map.Size:0} m, {placed} engel, {map.Ramps} rampa)");
+            if (dress) Scenery.End();
+            Debug.Log($"[Harita] {map.Name} ({map.Size:0}×{map.Size:0} m, {placed} engel, {map.Ramps} rampa, tema {map.Scenery})");
             Physics.SyncTransforms();
             Changed?.Invoke(map);
+        }
+
+        void Wall(string name, Vector3 pos, Vector3 size, Vector3 inward, MapDef map, bool dress)
+        {
+            var wall = Box(name, pos, size, wallMaterial);
+            if (dress) Scenery.DressWall(wall, pos, size, inward, map.Scenery, map.Half);
         }
 
         void Barrier(Vector3 pos, Vector3 size)
@@ -134,6 +149,18 @@ namespace Knockheads.Game
             new(0.7f, 0.4f, 0.9f), new(1f, 0.55f, 0.15f),
         };
         static Font _font;
+        static Material _textMat;
+
+        /// <summary>Derinlik sınayan yazı malzemesi (yazı önündeki engelin içinden görünmesin); yoksa yerleşik malzeme.</summary>
+        static Material TextMaterial()
+        {
+            if (_textMat != null) return _textMat;
+            var shader = Resources.Load<Shader>("Shaders/TextDepth");
+            if (shader == null || !shader.isSupported) return _font.material;
+            _textMat = new Material(shader) { mainTexture = _font.material.mainTexture };
+            Font.textureRebuilt += f => { if (f == _font && _textMat != null) _textMat.mainTexture = f.material.mainTexture; };
+            return _textMat;
+        }
 
         /// <summary>
         /// Reklam panosu: yüzeye yapışık ince levha ve yazı (OYN-FR-090). Çarpıştırıcısı yoktur; geometri ve
@@ -175,7 +202,7 @@ namespace Knockheads.Game
             tm.alignment = TextAlignment.Center;
             tm.fontStyle = FontStyle.Bold;
             tm.color = color * 0.6f + new Color(0, 0, 0, 0.4f);
-            text.GetComponent<MeshRenderer>().sharedMaterial = _font.material;
+            text.GetComponent<MeshRenderer>().sharedMaterial = TextMaterial();
             // yazı levhadan taşmasın
             var bounds = text.GetComponent<MeshRenderer>().bounds.size;
             var width = Mathf.Max(Mathf.Abs(Vector3.Dot(bounds, rot * Vector3.right)), 0.01f);

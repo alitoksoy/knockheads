@@ -543,6 +543,30 @@ daha yüksek zıplama, basılı tutunca daha yükseğe (sınırlı).
   yükseklik düzeltmesi 2 ve 3 (≈1.400 durumda), sunucuda 118 zıplama, `max_abs_xz` 29,8 (alan yarısı 30: taşma yok),
   hata yok. `jump_rise_max` 5,8 m: çarpışma/itme kaynaklı en yüksek, saf zıplama değil.
 
+## Çevre teması: şehir, köy, çiftlik (YGD v0.16, 17.12.2026)
+
+Engellerin ve dış duvarların görünüşü haritaya göre (OYN-FR-100). Yalnız grafikli istemcide kurulur; sunucu ve ölçüm
+istemcileri etkilenmez. Engelin kutu çarpıştırıcısı ve yerleşimi aynıdır; görünüş kutuya sığar (çatılı yapılarda kutu
+gizlenir, duvar ayrı parça, 0,35 m'lik sığ beşik çatı mahyası kutunun üstünde). Seçimler ayrı tohumla (Seed+2).
+
+| Harita | Yüksek engel (≥ 2 m) | Alçak engel | Dış duvar |
+|---|---|---|---|
+| Küçük Meydan | Bina (pencere, kapı, üst kuşak) | Konteyner (≥ 3 m) / şeritli beton blok | Beton, dikmeler, kapak |
+| Orta Vadi | Kiremit çatılı ev | Taş duvar / odun yığını | Taş, alt kuşak, kapak |
+| Büyük Ova | Kırmızı ahır (X kapı) | Saman yığını / sandık | Tahta çit, dikmeler |
+
+![Şehir](img/tema_kucuk_1_engel.jpg)
+![Köy](img/tema_orta_3_engel.jpg)
+![Çiftlik](img/tema_buyuk_2_engel.jpg)
+
+- Panolu yüze pencere, kapı ve süs konmaz; duvar dikmeleri panolara denk gelmez.
+- Bulunan hata: pano yazısı (TextMesh) yerleşik yazı malzemesiyle derinliğe bakmadan çiziliyor, engellerin içinden ters
+  görünüyordu. `Resources/Shaders/TextDepth.shader` derinlik sınar. Proje yerleşik çizim hattındadır (URP varlığı
+  yok): gölgelendiriciye URP etiketi konursa hiç çizilmez.
+- FaceBuilder.Mat önbelleği silinmiş malzemeyi döndürmez (sahne değişiminde pembe görünüyordu).
+- Parçalar `Scenery` altında toplanıp statik birleştirilir. Telefonda başarım ölçülmeli (Büyük Ova en kalabalık).
+- Görsel denetim: `ScenePreview.Capture` her harita için genel, 4 engel ve duvar resmi çeker.
+
 ## Öneriler (sıradaki tur)
 
 1. **Kalan mermi sapması:** zemin sekmelerini de göndermek (≈ +10 kbps) ya da istemcide

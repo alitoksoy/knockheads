@@ -16,6 +16,7 @@ namespace Knockheads.Game
         public int Obstacles;
         public int Ramps;
         public int ZoneRotation;  // zemin bölgelerinin dönüşü (0–3): haritalar zemin düzeniyle de ayrışsın
+        public SceneryKind Scenery; // çevre teması (OYN-FR-100): yalnız görünüş
 
         public float Half => Size / 2f;
 
@@ -27,9 +28,9 @@ namespace Knockheads.Game
     {
         public static readonly MapDef[] All =
         {
-            new() { Id = 0, Key = "kucuk", Name = "Küçük Meydan", Size = 60f, Seed = 42, Obstacles = 14, Ramps = 2 },
-            new() { Id = 1, Key = "orta", Name = "Orta Vadi", Size = 90f, Seed = 7, Obstacles = 30, Ramps = 4, ZoneRotation = 1 },
-            new() { Id = 2, Key = "buyuk", Name = "Büyük Ova", Size = 120f, Seed = 99, Obstacles = 52, Ramps = 6, ZoneRotation = 2 },
+            new() { Id = 0, Key = "kucuk", Name = "Küçük Meydan", Size = 60f, Seed = 42, Obstacles = 14, Ramps = 2, Scenery = SceneryKind.City },
+            new() { Id = 1, Key = "orta", Name = "Orta Vadi", Size = 90f, Seed = 7, Obstacles = 30, Ramps = 4, ZoneRotation = 1, Scenery = SceneryKind.Village },
+            new() { Id = 2, Key = "buyuk", Name = "Büyük Ova", Size = 120f, Seed = 99, Obstacles = 52, Ramps = 6, ZoneRotation = 2, Scenery = SceneryKind.Farm },
         };
 
         public const byte DefaultId = 1;
