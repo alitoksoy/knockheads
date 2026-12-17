@@ -53,6 +53,9 @@ namespace Knockheads.EditorTools
                 // duvar
                 Shoot(cam, new Vector3(map.Half * 0.4f, 2.5f, map.Half - 9f), new Vector3(map.Half * 0.55f, 1.5f, map.Half), Path.Combine(dir, $"{map.Key}_9_duvar.jpg"));
             }
+            // ArenaBuilder çalışma anı katman ayarını yapar; editörde proje ayarına (DynamicsManager) yazılmasın
+            Physics.IgnoreLayerCollision(Projectile.Layers.ServerProjectile, Projectile.Layers.HeadBarrier, false);
+            Physics.IgnoreLayerCollision(Projectile.Layers.ClientProjectile, Projectile.Layers.HeadBarrier, false);
             Debug.Log($"[ScenePreview] resimler: {Path.GetFullPath(dir)}");
         }
 
