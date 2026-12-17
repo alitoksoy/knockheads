@@ -16,7 +16,7 @@ Yeni oturumda bu dosyayı okuyarak devam edin.
 
 -7. **Kayıtlı sesler (YGD v0.15):** elenme, vuruluş (3 çeşit) ve zıplama Freesound CC0 kayıtları
    (`unity/Assets/Resources/Sounds`, kaynaklar KAYNAKLAR.md); diğerleri kodla. Atış sesi kararı açık (silah sesi önerildi).
-   Telefonda denenmesi bekleniyor.
+   Telefonda denendi (17.12.2026): kullanıcı sesleri şimdilik bu haliyle tuttu, sonra iyileştirilecek.
 -6. **Ses geri bildirimi (YGD v0.14):** kullanıcı kodla üretilen sesleri beğenmedi. Elenmede feryat eden tavuk çığlığı
    (DeathScream), vuruluşta kısa gıdak, zıplamada kaydırmalı düdük, atışta silah "bang" (karar sonra, AK-023) kodla
    yeniden yapıldı. Daha iyisi için öneri: ücretsiz CC0 kayıtlar ya da ekibin kendi kaydı; kullanıcının seçimi bekleniyor.
