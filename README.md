@@ -46,7 +46,7 @@ tools/oyna.sh
   - Yukarıdan: WASD dünya eksenleri, fare nişan noktası, fare tekerleği atış açısı.
   - Takip (kafanın arkasından/üstünden): fare yatayda döndürür, dikeyde atış açısı (0–45°), W ileri.
 - `-camera chase` ile takip kamerasıyla başlar.
-- `tools/oyna.sh` varsayılan olarak takım başına 4 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
+- `tools/oyna.sh` ve `tools/sunucu.sh` varsayılan olarak takım başına 5 kafayla açılır (rahat deneme için); tam maç: `-teamSize 10`.
 - `tools/oyna.sh` ve `tools/sunucu.sh` sakin botlarla açılır (`-botLevel easy`: tepki süresi, kısa seriler ve aralar,
   14 m menzil); ölçüm koşularındaki gibi sürekli ateş eden botlar için `-botLevel hard`.
 - Mühimmat (YGD MHM-FR-050…070): Temel 8 atış / 200 ms / 2 sn doldurma, Orta 6 / 300 ms / 2,2 sn,

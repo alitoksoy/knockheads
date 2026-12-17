@@ -1,5 +1,5 @@
 #!/bin/bash
-# Yerelde oyna: başsız sunucuyu (varsayılan 2×4 kafa, biri sana verilir) ve grafik istemciyi başlatır.
+# Yerelde oyna: başsız sunucuyu (varsayılan 2×5 kafa, biri sana verilir) ve grafik istemciyi başlatır.
 # İstemci kapanınca sunucu da kapanır. Önce derleme gerekir (README: BuildMac).
 #
 #   tools/oyna.sh                          # ağ koşulu yok
@@ -15,8 +15,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="$ROOT/unity/Builds/Mac/Knockheads.app/Contents/MacOS/Knockheads"
 [ -x "$BIN" ] || { echo "Derleme yok: $BIN"; exit 1; }
 
-# Oynanabilirlik için varsayılan takım başına 4 kafa; ölçüm betikleri tam boyu (10) kullanır.
-TEAM=(-teamSize 4); for a in "$@"; do [ "$a" = "-teamSize" ] && TEAM=(); done
+# Oynanabilirlik için varsayılan takım başına 5 kafa; ölçüm betikleri tam boyu (10) kullanır.
+TEAM=(-teamSize 5); for a in "$@"; do [ "$a" = "-teamSize" ] && TEAM=(); done
 # Oyun testi için sakin botlar (seri atış, ara, tepki süresi); ölçüm betikleri zor botları kullanır.
 BOTS=(-botLevel easy); for a in "$@"; do [ "$a" = "-botLevel" ] && BOTS=(); done
 
